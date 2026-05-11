@@ -77,7 +77,7 @@ devtools::install_github("fanzhanglab/scLASER")
 
 ## Citations
 
-Vanderlinden LA, Vargas J, Inamo J, Young J, Wang C, Zhang F.  *scLASER: A robust framework for simulating and detecting time-dependent single-cell dynamics in longitudinal studies.*  , In submission.
+Vanderlinden LA, Vargas J, Inamo J, Young J, Wang C, Zhang F.  *scLASER: A robust framework for simulating and detecting time-dependent single-cell dynamics in longitudinal studies.*  , doi: https://doi.org/10.64898/2026.05.04.722712.
 <br/>
 
 ## Help, Suggestion and Contribution
