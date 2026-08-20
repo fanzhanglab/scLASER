@@ -211,7 +211,7 @@ A `scLASER` object is an S4 container that stores each intermediate output of th
 -   `@harmony` — batch-corrected PC embedding. Created by `run_harmony()`.
 -   `@nam_pcs` — neighborhood abundance “PCs” (association score vectors). Created by `association_nam_scLASER()`.
 -   `@NAM_matrix` — neighborhood abundance matrix used to derive `@nam_pcs` (also created by `association_nam_scLASER()`).
--   `@pipeline_output` — tidy results table from longitudinal model selection (including LRT p-values). Created by `longAnalyses_plusModelSelection()`.
+-   `@pipeline_output` — tidy results table from longitudinal model selection (including LRT p-values). Created by `scLASER_modeling()`.
 
 ### <span style="font-size:25px;">B. Visualizing data in UMAP, with data harmonized across samples</span>
 
@@ -249,7 +249,7 @@ obj <- association_nam_scLASER(
   batches = "batch",
   covs = c("age", "sex"),
   Nnull = 1000,
-  local_test = TRUE,n_pcs = 20,
+n_pcs = 20,
   seed = 1234, return_nam = T, key = "NAM_"
 )
 
