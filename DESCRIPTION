@@ -34,7 +34,8 @@ Imports:
     RSpectra,
     glue,
     tibble,
-    rlang
+    rlang,
+    pROC
 Suggests:
     rmarkdown,
     knitr,

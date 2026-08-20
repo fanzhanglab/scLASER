@@ -11,4 +11,6 @@
 #' @importFrom magrittr %>%
 #'
 #' @importFrom nlme lme lmeControl
+#'
+#' @importFrom pROC roc auc
 NULL
