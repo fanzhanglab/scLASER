@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use scLASER, please cite this software and the associated manuscript."
+title: "scLASER"
+type: software
+authors:
+  - family-names: Vanderlinden
+    given-names: Lauren A.
+  - family-names: Vargas
+    given-names: Juan
+  - family-names: Zhang
+    given-names: Fan
+version: "1.0.0"
+date-released: "2026-12-11"
+doi: 10.5281/zenodo.25096805
+repository-code: "https://github.com/fanzhanglab/scLASER"
+license: MIT
