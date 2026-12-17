@@ -1,0 +1,12 @@
+pandoc: 3.8.3
+pkgdown: 2.2.1
+pkgdown_sha: ~
+articles:
+  data-simulation: data-simulation.html
+  articles/ibd-case-study: ibd-case-study.html
+  longitudinal-pipeline: longitudinal-pipeline.html
+  scLASER: scLASER.html
+last_built: 2026-12-17T22:14Z
+urls:
+  reference: https://sclaser.readthedocs.io/reference
+  article: https://sclaser.readthedocs.io/articles

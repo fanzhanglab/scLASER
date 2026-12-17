@@ -1,0 +1,113 @@
+# Run Harmony batch correction on stored PCs
+
+Integrates the principal components in `object@pcs` across the batches
+given by a metadata column using
+[`harmony::RunHarmony()`](https://pati-ni.github.io/harmony/reference/RunHarmony.html),
+and stores the corrected embedding in `object@harmony`. The corrected
+matrix keeps the row and column names of `object@pcs`.
+
+## Usage
+
+``` r
+run_harmony(
+  object,
+  batch_col = "sample_id",
+  theta = 2,
+  do_pca = FALSE,
+  epsilon.cluster = -Inf,
+  epsilon.harmony = -Inf,
+  max.iter.cluster = 30,
+  max.iter.harmony = 10,
+  plot_convergence = TRUE
+)
+```
+
+## Arguments
+
+- object:
+
+  A [scLASER](https://sclaser.readthedocs.io/reference/scLASER-class.md)
+  object with a numeric `pcs` matrix and a `metadata` data frame with
+  the same number of rows.
+
+- batch_col:
+
+  Character. Column of `object@metadata` holding the batch labels to
+  integrate over, such as sample or donor. It is converted to a factor.
+
+- theta:
+
+  Numeric. Diversity clustering penalty; larger values give stronger
+  integration.
+
+- do_pca:
+
+  Logical. Must be `FALSE`. Kept for backward compatibility: harmony
+  (\>= 1.0.0) no longer runs PCA itself, so supply PCs in `object@pcs`.
+
+- epsilon.cluster:
+
+  Numeric. Convergence tolerance of the clustering step.
+
+- epsilon.harmony:
+
+  Numeric. Convergence tolerance of the correction step. `-Inf` turns
+  off early stopping.
+
+- max.iter.cluster:
+
+  Integer. Maximum clustering iterations per round.
+
+- max.iter.harmony:
+
+  Integer. Maximum number of Harmony rounds.
+
+- plot_convergence:
+
+  Logical. If `TRUE`, Harmony plots the objective function across
+  rounds.
+
+## Value
+
+The input object with `object@harmony` set to a numeric matrix (cells x
+components) of batch-corrected embeddings.
+
+## Details
+
+The `epsilon.*` and `max.iter.*` arguments keep the names used by
+earlier versions of harmony and are translated to the current interface:
+`max.iter.harmony` becomes `max_iter`, the remaining tuning values are
+passed through
+[`harmony::harmony_options()`](https://pati-ni.github.io/harmony/reference/harmony_options.html),
+and early stopping is switched off when `epsilon.harmony = -Inf` (the
+default), so that exactly `max.iter.harmony` rounds are run.
+
+## References
+
+Korsunsky I, et al. (2019). Fast, sensitive and accurate integration of
+single-cell data with Harmony. *Nature Methods* 16, 1289-1296.
+[doi:10.1038/s41592-019-0619-0](https://doi.org/10.1038/s41592-019-0619-0)
+
+## See also
+
+[`harmony::RunHarmony()`](https://pati-ni.github.io/harmony/reference/RunHarmony.html),
+[`association_nam_scLASER()`](https://sclaser.readthedocs.io/reference/association_nam_scLASER.md),
+which uses the corrected embedding.
+
+## Examples
+
+``` r
+# \donttest{
+meta <- generate_dummy_data(
+  n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+  n_individuals = 6, time_points = 2, seed = 1
+)
+set.seed(1)
+pcs <- generate_pseudo_pcs_time(meta, n_pcs = 5, cluster_pcs = 1:5,
+                                cluster_ratio = 0.8)
+obj <- scLASER(metadata = meta, pcs = pcs)
+obj <- run_harmony(obj, batch_col = "sample_id", plot_convergence = FALSE)
+dim(obj@harmony)
+#> [1] 751   5
+# }
+```
