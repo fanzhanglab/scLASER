@@ -1,7 +1,5 @@
 # scLASER
 
-![scLASER logo](inst/logo/scLASER_hex.png)
-
 Longitudinal single-cell clinical studies enable tracking
 within-individual cellular dynamics, but methods for modeling temporal
 phenotypic changes and estimating power remain limited. We present
