@@ -1,126 +1,120 @@
-#' Association testing between NAM embeddings and a sample-level variable
+#' Build association scores from a neighborhood abundance matrix
 #'
-#' Computes Neighborhood Aggregation Matrix (NAM) embeddings from a Seurat
-#' nearest-neighbor graph, residualizes NAM with respect to optional covariates,
-#' performs SVD to obtain NAM PCs, and tests association between the NAM subspace
-#' and a numeric sample-level variable using a min-p scan over candidate numbers
-#' of PCs with conditional permutations.
+#' @description
+#' Computes the neighborhood abundance matrix (NAM) from a cell-cell nearest
+#' neighbor graph, decomposes it into NAM principal components (NAM PCs) and
+#' stores them as per-cell **association scores** in `obj@nam_pcs`. These
+#' scores are the outcomes tested for time-by-outcome interactions by
+#' [scLASER_modeling()]. The approach follows co-varying neighborhood analysis
+#' (CNA; Reshef et al., 2022).
 #'
-#' This function can either (A) use a provided \pkg{Seurat} object that already
-#' contains a neighbor graph, or (B) construct a minimal Seurat object internally
-#' from \code{obj@metadata} and \code{obj@harmony} and then build the graph.
+#' @details
+#' The function works in five steps:
 #'
-#' @param obj A \code{\linkS4class{scLASER}} object. If \code{seurat_object} is
-#'   \code{NULL}, \code{obj} must have both \code{@metadata} and \code{@harmony}
-#'   populated so a minimal Seurat object can be constructed.
+#' 1. **Graph.** Uses `graph_use` from `seurat_object`. If `seurat_object` is
+#'    `NULL`, a minimal Seurat object is built from `obj@metadata` and
+#'    `obj@harmony`, and a 30-nearest-neighbor graph is computed on the first
+#'    `n_pcs` (default 20) Harmony dimensions with [Seurat::FindNeighbors()];
+#'    use `graph_use = "RNA_nn"` or `"RNA_snn"` in that case.
+#' 2. **NAM.** Each sample's cell indicator vector is diffused over the graph
+#'    for `nsteps` steps (or until an adaptive stopping rule is met, at most
+#'    `maxnsteps`) and normalised, giving a samples x cells matrix.
+#' 3. **Residualise.** The NAM is centred and, if `covs` is given, the
+#'    sample-level covariates are regressed out.
+#' 4. **Decompose.** The residualised NAM is decomposed by singular value
+#'    decomposition into `n_pcs` components (or `max(10, max_frac_pcs * N)`
+#'    for `N` samples).
+#' 5. **Global test.** `test_var` is regressed on the first `k` sample
+#'    loadings for each `k` in `ks`; the smallest F-test p-value is compared
+#'    with `Nnull` permutations of `test_var` within `batches`.
 #'
-#' @param seurat_object Optional. A \code{Seurat} object with a precomputed
-#'   cell-cell neighbor graph (e.g., after \code{Seurat::FindNeighbors()}).
-#'   If \code{NULL}, a minimal Seurat object is built from \code{obj}.
+#' Sample-level variables (`test_var`, `batches`, `covs`) must be constant
+#' within each sample.
 #'
-#' @param test_var Character scalar. Column name in sample-level metadata
-#'   (derived from \code{seurat_object@meta.data}) giving a numeric variable
-#'   to test for association with NAM embeddings.
-#'
-#' @param samplem_key Character scalar. Column name identifying samples in the
-#'   cell-level metadata (and used to derive sample-level metadata).
-#'
-#' @param graph_use Character scalar. Name of the graph in
-#'   \code{seurat_object@graphs} to use. Default is \code{"RNA_snn"}.
-#'
-#' @param batches Optional character vector of column names (sample-level) used
-#'   to define permutation blocks for conditional permutations. If \code{NULL},
-#'   all samples are permuted together.
-#'
-#' @param covs Optional character vector of sample-level covariate column names
-#'   to regress out (residualize) before association testing.
-#'
-#' @param nsteps Integer or \code{NULL}. Number of diffusion steps used to build
-#'   NAM. If \code{NULL}, an adaptive stopping rule is used.
-#'
+#' @param obj A [scLASER][scLASER-class] object. When `seurat_object` is
+#'   `NULL`, its `metadata` and `harmony` slots must be filled.
+#' @param seurat_object Optional `Seurat` object with a precomputed neighbor
+#'   graph (for example from [Seurat::FindNeighbors()]), with cells in the same
+#'   order as `obj@metadata`. If `NULL`, a graph is built from `obj`.
+#' @param test_var Character. Sample-level, numeric (double) column used for
+#'   the global association test, such as an outcome coded `0`/`1` with
+#'   [as.numeric()]. Integer, character and factor columns are rejected.
+#' @param samplem_key Character. Column identifying samples.
+#' @param graph_use Character. Name of the graph in `seurat_object@graphs`.
+#'   Use `"RNA_nn"` or `"RNA_snn"` when the graph is built internally.
+#' @param batches Optional character vector of sample-level columns defining
+#'   blocks within which permutations are done. `NULL` permutes all samples
+#'   together.
+#' @param covs Optional character vector of sample-level numeric covariates to
+#'   regress out of the NAM, such as `c("age", "sex")`.
+#' @param nsteps Integer or `NULL`. Number of diffusion steps. `NULL` uses the
+#'   adaptive stopping rule.
 #' @param verbose Logical. Print progress messages.
+#' @param assay Character or `NULL`. Assay name recorded in the internal
+#'   dimensional reduction.
+#' @param key Character. Key prefix for the internal NAM dimensional
+#'   reduction.
+#' @param maxnsteps Integer. Maximum number of diffusion steps.
+#' @param max_frac_pcs Numeric between 0 and 1. When `n_pcs` is `NULL`, the
+#'   number of NAM PCs is `max(10, round(max_frac_pcs * N))` for `N` samples.
+#' @param n_pcs Integer or `NULL`. Number of NAM PCs to keep; also the number
+#'   of Harmony dimensions used to build the internal graph.
+#' @param ks Optional integer vector of numbers of NAM PCs to scan in the
+#'   global test. `NULL` uses a grid based on the number of samples.
+#' @param Nnull Integer. Number of permutations for the global test.
+#' @param force_permute_all Logical. If `TRUE`, ignore `batches` and permute
+#'   all samples together.
+#' @param seed Integer or `NULL`. Seed for the permutations; `NULL` draws a
+#'   random seed.
+#' @param return_nam Logical. Keep the NAM embeddings in the internal results.
 #'
-#' @param assay Character or \code{NULL}. Assay name used when creating the
-#'   NAM reduction object internally.
+#' @return The input object with:
+#'   \describe{
+#'     \item{`nam_pcs`}{Numeric matrix (cells x NAM PCs) of association
+#'       scores, with columns `PC1`, `PC2`, ... and row names taken from the
+#'       cell names.}
+#'     \item{`NAM_matrix`}{Numeric matrix (cells x samples), the transposed
+#'       neighborhood abundance matrix.}
+#'   }
+#'   The global test statistics are computed but not returned.
 #'
-#' @param key Character. Key prefix for NAM PC names in the created reduction.
+#' @references Reshef YA, et al. (2022). Co-varying neighborhood analysis
+#'   identifies cell populations associated with phenotypes of interest from
+#'   single-cell transcriptomics. *Nature Biotechnology* 40, 355-363.
+#'   \doi{10.1038/s41587-021-01066-4}
 #'
-#' @param maxnsteps Integer. Maximum diffusion steps when using adaptive
-#'   stopping.
-#'
-#' @param max_frac_pcs Numeric in (0, 1]. If \code{n_pcs} is \code{NULL}, the
-#'   default number of PCs is computed as \code{max(10, round(max_frac_pcs * N))},
-#'   where \code{N} is the number of samples.
-#'
-#' @param n_pcs Integer or \code{NULL}. Explicit number of NAM PCs to compute
-#'   (and also used to build neighbors in the internally constructed Seurat
-#'   object). If \code{NULL}, uses \code{max_frac_pcs} heuristic.
-#'
-#' @param ks Optional integer vector. Candidate numbers of NAM PCs to scan in the
-#'   min-p procedure. If \code{NULL}, a default grid is constructed from sample
-#'   size and available PCs.
-#'
-#' @param Nnull Integer. Number of conditional permutation replicates.
-#'
-#' @param force_permute_all Logical. If \code{TRUE}, ignores \code{batches} and
-#'   permutes all samples together.
-#'
-#' @param seed Integer or \code{NULL}. Random seed used for permutations. If
-#'   \code{NULL}, a random seed is chosen.
-#'
-#' @param return_nam Logical. If \code{TRUE}, stores NAM-related matrices
-#'   (embeddings/loadings/variance explained and NAM itself) into the returned
-#'   object.
-#'
-#' @return A \code{\linkS4class{scLASER}} object with updated slots:
-#' \itemize{
-#'   \item \code{@nam_pcs}: NAM neighborhood-by-PC matrix.
-#'   \item \code{@NAM_matrix}: NAM sample-by-neighborhood matrix (transposed as stored).
-#' }
-#' (Additional association results may be stored in the Seurat reduction
-#' internally, depending on implementation.)
-#'
-#' @seealso \code{\link[Seurat]{FindNeighbors}},
-#'   \code{\link[Seurat]{CreateSeuratObject}},
-#'   \code{\link[Seurat]{CreateDimReducObject}}
+#' @seealso [run_harmony()] for the input embedding, [scLASER_modeling()] to
+#'   test the association scores.
+#' @export
 #'
 #' @examples
 #' \donttest{
-#' ## Example workflow (requires PCs + Harmony already computed in the scLASER object)
-#' ## 1) Load a prepared scLASER object that already contains metadata and PCs.
-#' ##    (You typically create this in your own pipeline and save it as an .rds.)
-#' # obj <- readRDS("path/to/precomputed_scLASER_object.rds")
+#' meta <- generate_dummy_data(
+#'   n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+#'   n_individuals = 10, time_points = 2, seed = 1
+#' )
+#' set.seed(1)
+#' pcs <- generate_pseudo_pcs_time(meta, n_pcs = 10, cluster_pcs = 1:10,
+#'                                 cluster_ratio = 0.8)
+#' obj <- scLASER(metadata = meta, pcs = pcs)
+#' obj <- run_harmony(obj, batch_col = "sample_id", plot_convergence = FALSE)
 #'
-#' ## 2) (Optional) If Harmony embeddings are not present, compute them.
-#' ##    This assumes obj@pcs is populated and obj@metadata contains `sample_id`
-#' ##    (or another batch column).
-#' # obj <- run_harmony(obj, batch_col = "sample_id")
-#'
-#' ## 3) Run association testing.
-#' ##    If you do not pass a Seurat object, this function will internally
-#' ##    construct a minimal Seurat object from obj@metadata + obj@harmony.
-#' # obj <- association_nam_scLASER(
-#' #   obj          = obj,
-#' #   seurat_object = NULL,
-#' #   test_var     = "age",
-#' #   samplem_key  = "sample_id",
-#' #   batches      = c("sample_id"),
-#' #   covs         = c("sex"),
-#' #   Nnull        = 200,
-#' #   seed         = 1
-#' # )
-#'
-#' ## 4) Inspect outputs
-#' # dim(obj@nam_pcs)
-#' # dim(obj@NAM_matrix)
+#' obj@metadata$disease <- as.numeric(obj@metadata$disease)
+#' obj <- association_nam_scLASER(
+#'   obj,
+#'   test_var = "disease",
+#'   samplem_key = "sample_id",
+#'   graph_use = "RNA_nn",
+#'   batches = "batch",
+#'   covs = c("age", "sex"),
+#'   n_pcs = 10,
+#'   Nnull = 50,
+#'   verbose = FALSE
+#' )
+#' dim(obj@nam_pcs)
 #' }
-
-#' @export
-
-
-association_nam_scLASER <- function(obj,seurat_object = NULL,
-                                    #  metadata = NULL,
-                                    # pcs = NULL,
+association_nam_scLASER <- function(obj,
+                                    seurat_object = NULL,
                                     test_var = NULL,
                                     samplem_key = NULL,
                                     graph_use = 'RNA_snn',
@@ -131,8 +125,8 @@ association_nam_scLASER <- function(obj,seurat_object = NULL,
                                     assay = NULL,
                                     key = 'NAMPC_',
                                     maxnsteps = 15L,
-                                    max_frac_pcs = 0.15,   # kept for backward compatibility
-                                    n_pcs = NULL,          # NEW: explicitly request number of PCs
+                                    max_frac_pcs = 0.15,
+                                    n_pcs = NULL,
                                     ks = NULL,
                                     Nnull = 1000,
                                     force_permute_all = FALSE,
@@ -140,14 +134,14 @@ association_nam_scLASER <- function(obj,seurat_object = NULL,
                                     return_nam = TRUE) {
 
   if (!is.null(seurat_object)) {
-    message("Using provided Seurat object for analysis...")
+    if (verbose) message("Using provided Seurat object for analysis...")
 
   } else if (!is.null(obj@metadata) && !is.null(obj@harmony)) {
     # Build a minimal Seurat object from metadata + precomputed Harmony embeddings
     meta <- obj@metadata
     rownames(meta) <- seq_len(nrow(meta))
 
-    m <- as(t(obj@harmony), "dgTMatrix")
+    m <- Matrix::Matrix(t(obj@harmony), sparse = TRUE)
     colnames(m) <- seq_len(ncol(m))
 
     obj1 <- Seurat::CreateSeuratObject(
@@ -175,7 +169,7 @@ association_nam_scLASER <- function(obj,seurat_object = NULL,
 
     obj1 <- Seurat::FindNeighbors(
       object = obj1,
-      verbose = TRUE,
+      verbose = verbose,
       reduction = "harmony",
       dims = dims_use,
       k.param = 30,
@@ -202,7 +196,7 @@ association_nam_scLASER <- function(obj,seurat_object = NULL,
   }
   if (is.null(graph_use)) {
     graph_use <- names(seurat_object@graphs)[[1]]
-    message(glue::glue('Graph not specified. Using graph {graph_use}'))
+    if (verbose) message(glue::glue('Graph not specified. Using graph {graph_use}'))
   } else {
     if (!graph_use %in% names(seurat_object@graphs)) {
       stop(glue::glue('Graph {graph_use} not in seurat object'))
@@ -237,7 +231,11 @@ association_nam_scLASER <- function(obj,seurat_object = NULL,
   }
 
   res <- list()
-  covs_mat <- data.matrix(dplyr::select(data$samplem, dplyr::one_of(covs)))
+  covs_mat <- if (length(covs)) {
+    data.matrix(dplyr::select(data$samplem, dplyr::one_of(covs)))
+  } else {
+    NULL
+  }
 
   f <- as.formula(as.character(glue::glue('~0+{data$samplem_key}')))
   s <- model.matrix(f, data$obs)
@@ -261,7 +259,7 @@ association_nam_scLASER <- function(obj,seurat_object = NULL,
     if (is.null(nsteps)) {
       prevmedkurt <- medkurt
       if (prevmedkurt - medkurt < 3 && i > 3) {
-        message(glue::glue('stopping after {i} steps'))
+        if (verbose) message(glue::glue('stopping after {i} steps'))
         break
       }
     } else if (i == nsteps) {
@@ -275,11 +273,11 @@ association_nam_scLASER <- function(obj,seurat_object = NULL,
   NAM <- snorm
 
   N <- nrow(NAM)
-  if (is.null(batches_vec) | length(unique(batches_vec)) == 1) {
-    message('only one unique batch supplied to qc')
+  if (is.null(batches_vec) || length(unique(batches_vec)) == 1) {
+    if (verbose) message('only one unique batch supplied to qc')
     keep <- rep(TRUE, ncol(NAM))
   } else {
-    message('filtering based on batches kurtosis')
+    if (verbose) message('filtering based on batches kurtosis')
   }
 
   .batch_kurtosis <- function(NAM, batches_vec) {
@@ -296,7 +294,7 @@ association_nam_scLASER <- function(obj,seurat_object = NULL,
 
   kurtoses <- .batch_kurtosis(NAM, batches_vec)
   threshold <- max(6, 2 * median(kurtoses))
-  message(glue::glue('throwing out neighborhoods with batch kurtosis >= {threshold}'))
+  if (verbose) message(glue::glue('throwing out neighborhoods with batch kurtosis >= {threshold}'))
   keep <- which(kurtoses < threshold)
 
   .res_qc_nam <- list(NAM = NAM, keep = keep)
@@ -382,7 +380,7 @@ association_nam_scLASER <- function(obj,seurat_object = NULL,
   r <- res[[paste0('_r', suffix)]]
 
   yvals <- rcna_data$samplem[[test_var]]
-  if (is(yvals, 'character') | is(yvals, 'factor') | is(yvals, 'integer')) {
+  if (methods::is(yvals, 'character') || methods::is(yvals, 'factor') || methods::is(yvals, 'integer')) {
     stop(glue::glue('test_var is of class {class(yvals)}. It must be numeric variable for association testing.'))
   }
   y <- yvals
@@ -493,15 +491,15 @@ association_nam_scLASER <- function(obj,seurat_object = NULL,
     embeddings = res$NAM_embeddings,
     loadings = res$NAM_loadings,
     stdev = res$NAM_svs,
-    assay = assay,
+    assay = if (is.null(assay)) "RNA" else assay,
     key = key,
     misc = res
   )
 
 
 
-  obj@nam_pcs =nam_res$NAM_nbhdXpc
-  obj@NAM_matrix = t(NAM)
+  obj@nam_pcs <- nam_res$NAM_nbhdXpc
+  obj@NAM_matrix <- t(NAM)
 
 
   return(obj)

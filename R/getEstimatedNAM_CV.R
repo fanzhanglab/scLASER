@@ -1,4 +1,4 @@
-#' Estimate NAM PCs Using Patient-Level Cross-Validation
+#' Estimate NAM PCs for held-out patients by cross-validation
 #'
 #' Estimates NAM principal components (NAM PCs) from Harmony-corrected
 #' embeddings using patient-level cross-validation. The function operates
@@ -81,23 +81,33 @@
 #' The fitted mapping is then applied to Harmony embeddings from held-out
 #' patients to obtain out-of-fold NAM PC estimates.
 #'
+#' @seealso [association_nam_scLASER()] for the NAM PCs,
+#'   [getROC_patientBootstrap()], which uses the estimates.
+#'
 #' @examples
-#' \dontrun{
-#' results <- getEstimatedNAM_CV(
-#'   object = obj,
-#'   patient_var = "Patient",
-#'   nfolds = 5,
-#'   seed = 2020,
-#'   add_intercept = TRUE
+#' \donttest{
+#' meta <- generate_dummy_data(
+#'   n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+#'   n_individuals = 10, time_points = 2, seed = 1
+#' )
+#' set.seed(1)
+#' pcs <- generate_pseudo_pcs_time(meta, n_pcs = 10, cluster_pcs = 1:10,
+#'                                 cluster_ratio = 0.8)
+#' rownames(pcs) <- rownames(meta)
+#' obj <- scLASER(metadata = meta, pcs = pcs)
+#' obj <- run_harmony(obj, batch_col = "sample_id", plot_convergence = FALSE)
+#' obj@metadata$disease <- as.numeric(obj@metadata$disease)
+#' obj <- association_nam_scLASER(
+#'   obj, test_var = "disease", samplem_key = "sample_id",
+#'   graph_use = "RNA_nn", n_pcs = 5, Nnull = 50, verbose = FALSE
 #' )
 #'
-#' head(results$fold_metrics)
-#' results$estimated_nam[1:5, 1:5]
-#' results$patient_folds
+#' cv <- getEstimatedNAM_CV(obj, patient_var = "subject_id", nfolds = 5)
+#' head(cv$fold_metrics)
+#' cv$patient_folds
 #' }
 #'
 #' @export
-
 getEstimatedNAM_CV <- function(
     object,
     patient_var = "Patient",
@@ -105,25 +115,25 @@ getEstimatedNAM_CV <- function(
     seed = 2020,
     add_intercept = TRUE
 ) {
-  
+
 
   if (!inherits(object, "scLASER")) {
     stop("object must be a scLASER object.")
   }
-  
+
 
   if (is.null(object@harmony)) {
     stop("object@harmony is NULL.")
   }
-  
+
   if (is.null(object@nam_pcs)) {
     stop("object@nam_pcs is NULL.")
   }
-  
+
   if (nrow(object@metadata) == 0) {
     stop("object@metadata is empty.")
   }
-  
+
 
   if (!patient_var %in% colnames(object@metadata)) {
     stop(
@@ -131,7 +141,7 @@ getEstimatedNAM_CV <- function(
       patient_var
     )
   }
-  
+
 
   if (
     nrow(object@harmony) != nrow(object@nam_pcs) ||
@@ -142,7 +152,7 @@ getEstimatedNAM_CV <- function(
       "must have the same number of rows."
     )
   }
-  
+
 
   if (
     is.null(rownames(object@harmony)) ||
@@ -154,7 +164,7 @@ getEstimatedNAM_CV <- function(
       "must all have cell IDs as row names."
     )
   }
-  
+
   if (!identical(
     rownames(object@harmony),
     rownames(object@nam_pcs)
@@ -164,7 +174,7 @@ getEstimatedNAM_CV <- function(
       "are not identical."
     )
   }
-  
+
   if (!identical(
     rownames(object@harmony),
     rownames(object@metadata)
@@ -174,24 +184,24 @@ getEstimatedNAM_CV <- function(
       "are not identical."
     )
   }
-  
- 
+
+
   if (!is.matrix(object@harmony)) {
     stop("object@harmony must be a matrix.")
   }
-  
+
   if (!is.matrix(object@nam_pcs)) {
     stop("object@nam_pcs must be a matrix.")
   }
-  
+
   if (!is.numeric(object@harmony)) {
     stop("object@harmony must be numeric.")
   }
-  
+
   if (!is.numeric(object@nam_pcs)) {
     stop("object@nam_pcs must be numeric.")
   }
-  
+
 
   if (anyNA(object@metadata[[patient_var]])) {
     stop(
@@ -200,7 +210,7 @@ getEstimatedNAM_CV <- function(
       "']]."
     )
   }
-  
+
   if (
     length(unique(object@metadata[[patient_var]])) <
     nfolds
@@ -209,10 +219,10 @@ getEstimatedNAM_CV <- function(
       "Number of patients must be at least equal to nfolds."
     )
   }
-  
+
 
   set.seed(seed)
-  
+
   patient_folds <- data.frame(
     Patient = sample(
       unique(
@@ -224,12 +234,12 @@ getEstimatedNAM_CV <- function(
     ),
     stringsAsFactors = FALSE
   )
-  
+
   patient_folds$fold <- rep(
     seq_len(nfolds),
     length.out = nrow(patient_folds)
   )
-  
+
 
   cell_fold <- setNames(
     patient_folds$fold,
@@ -239,15 +249,15 @@ getEstimatedNAM_CV <- function(
       object@metadata[[patient_var]]
     )
   ]
-  
+
   cell_fold <- unname(cell_fold)
-  
+
   if (anyNA(cell_fold)) {
     stop(
       "Some cells could not be assigned to a fold."
     )
   }
-  
+
 
   estimated_nam <- matrix(
     NA_real_,
@@ -255,36 +265,36 @@ getEstimatedNAM_CV <- function(
     ncol = ncol(object@nam_pcs),
     dimnames = dimnames(object@nam_pcs)
   )
-  
+
   fold_metrics <- vector(
     mode = "list",
     length = nfolds
   )
-  
+
   projection_matrices <- vector(
     mode = "list",
     length = nfolds
   )
-  
+
 
   for (fold_i in seq_len(nfolds)) {
-    
+
     message(
       "Processing fold ",
       fold_i,
       " of ",
       nfolds
     )
-    
+
 
     test_index <- which(
       cell_fold == fold_i
     )
-    
+
     train_index <- which(
       cell_fold != fold_i
     )
-    
+
     if (
       length(test_index) == 0 ||
       length(train_index) == 0
@@ -295,10 +305,10 @@ getEstimatedNAM_CV <- function(
         " contains an empty training or test set."
       )
     }
-    
- 
+
+
     if (add_intercept) {
-      
+
       projection_matrices[[fold_i]] <- qr.solve(
         cbind(
           intercept = 1,
@@ -314,7 +324,7 @@ getEstimatedNAM_CV <- function(
           drop = FALSE
         ]
       )
- 
+
       estimated_nam[
         test_index,
       ] <- cbind(
@@ -326,9 +336,9 @@ getEstimatedNAM_CV <- function(
         ]
       ) %*%
         projection_matrices[[fold_i]]
-      
+
     } else {
-      
+
       projection_matrices[[fold_i]] <- qr.solve(
         object@harmony[
           train_index,
@@ -341,8 +351,8 @@ getEstimatedNAM_CV <- function(
           drop = FALSE
         ]
       )
-      
- 
+
+
       estimated_nam[
         test_index,
       ] <- object@harmony[
@@ -352,22 +362,22 @@ getEstimatedNAM_CV <- function(
       ] %*%
         projection_matrices[[fold_i]]
     }
-    
+
 
     fold_metrics[[fold_i]] <- data.frame(
-      
+
       fold = fold_i,
-      
+
       NAM_PC = colnames(
         object@nam_pcs
       ),
-      
+
       correlation = vapply(
         seq_len(
           ncol(object@nam_pcs)
         ),
         function(j) {
-          
+
           suppressWarnings(
             stats::cor(
               object@nam_pcs[
@@ -384,13 +394,13 @@ getEstimatedNAM_CV <- function(
         },
         numeric(1)
       ),
-      
+
       RMSE = vapply(
         seq_len(
           ncol(object@nam_pcs)
         ),
         function(j) {
-          
+
           sqrt(
             mean(
               (
@@ -409,13 +419,13 @@ getEstimatedNAM_CV <- function(
         },
         numeric(1)
       ),
-      
+
       MAE = vapply(
         seq_len(
           ncol(object@nam_pcs)
         ),
         function(j) {
-          
+
           mean(
             abs(
               estimated_nam[
@@ -432,7 +442,7 @@ getEstimatedNAM_CV <- function(
         },
         numeric(1)
       ),
-      
+
       n_train_patients =
         length(
           unique(
@@ -442,7 +452,7 @@ getEstimatedNAM_CV <- function(
             ]
           )
         ),
-      
+
       n_test_patients =
         length(
           unique(
@@ -452,25 +462,25 @@ getEstimatedNAM_CV <- function(
             ]
           )
         ),
-      
+
       n_train_cells =
         length(train_index),
-      
+
       n_test_cells =
         length(test_index),
-      
+
       stringsAsFactors = FALSE
     )
-    
+
 
     rm(
       train_index,
       test_index
     )
-    
+
     gc(verbose = FALSE)
   }
-  
+
 
   if (anyNA(estimated_nam)) {
     stop(
@@ -478,29 +488,29 @@ getEstimatedNAM_CV <- function(
       "Some cells may not have received an out-of-fold prediction."
     )
   }
-  
+
 
   fold_metrics <- do.call(
     rbind,
     fold_metrics
   )
-  
+
   rownames(fold_metrics) <- NULL
-  
+
 
   return(
     list(
       estimated_nam = estimated_nam,
-      
+
       patient_folds = patient_folds,
-      
+
       cell_fold = setNames(
         cell_fold,
         rownames(object@metadata)
       ),
-      
+
       fold_metrics = fold_metrics,
-      
+
       projection_matrices = projection_matrices
     )
   )

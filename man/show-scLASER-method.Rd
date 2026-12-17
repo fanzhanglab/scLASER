@@ -2,13 +2,21 @@
 % Please edit documentation in R/scLASER-show.R
 \name{show,scLASER-method}
 \alias{show,scLASER-method}
-\title{Show method for scLASER objects}
+\title{Display a scLASER object}
 \usage{
 \S4method{show}{scLASER}(object)
 }
 \arguments{
-\item{object}{A scLASER object.}
+\item{object}{A \link[=scLASER-class]{scLASER} object.}
+}
+\value{
+Invisibly returns \code{NULL}; called for its side effect of printing.
 }
 \description{
-Custom display when a scLASER object is printed.
+Prints a compact summary listing the dimensions of each populated slot of a
+\link[=scLASER-class]{scLASER} object. Empty slots are shown without dimensions.
+}
+\examples{
+obj <- scLASER(metadata = data.frame(cell_type = c("A", "B")))
+obj
 }

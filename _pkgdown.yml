@@ -1,0 +1,132 @@
+url: https://sclaser.readthedocs.io/
+
+template:
+  bootstrap: 5
+  light-switch: true
+  bslib:
+    primary: "#7B3F8C"
+    secondary: "#4DAF4A"
+    success: "#4DAF4A"
+    info: "#5B7FBF"
+    link-color: "#7B3F8C"
+    base_font: {google: "Inter"}
+    heading_font: {google: "Inter"}
+    code_font: {google: "Fira Code"}
+    border-radius: "0.5rem"
+    navbar-light-brand-color: "#5d2a66"
+  includes:
+    in_header: |
+      <meta name="description" content="scLASER: detect time-dependent cellular neighborhood dynamics in longitudinal single-cell studies and simulate cohorts for power estimation.">
+  opengraph:
+    image:
+      src: man/figures/scLASER-overview.png
+      alt: "scLASER workflow and example results"
+
+development:
+  mode: auto
+
+home:
+  title: "scLASER: longitudinal single-cell analysis, simulation and visualisation"
+  description: >
+    Detect time-dependent cellular neighborhood dynamics in longitudinal
+    single-cell studies and simulate cohorts for power estimation.
+  sidebar:
+    structure: [links, license, citation, authors, dev]
+  links:
+    - text: Fan Zhang Lab
+      href: https://fanzhanglab.org
+
+authors:
+  Fan Zhang:
+    href: https://fanzhanglab.org
+  sidebar:
+    roles: [cre, aut]
+
+navbar:
+  structure:
+    left:  [intro, tutorials, reference, news]
+    right: [search, github, lightswitch]
+  components:
+    tutorials:
+      text: Tutorials
+      menu:
+      - text: "Walkthrough"
+      - text: "1. Get started"
+        href: articles/scLASER.html
+      - text: "2. Simulating longitudinal data"
+        href: articles/data-simulation.html
+      - text: "3. Longitudinal analysis pipeline"
+        href: articles/longitudinal-pipeline.html
+      - text: -------
+      - text: "Case studies"
+      - text: "Anti-TNF response in IBD"
+        href: articles/ibd-case-study.html
+      - text: -------
+      - text: "All articles"
+        href: articles/index.html
+    github:
+      icon: fa-github
+      href: https://github.com/fanzhanglab/scLASER
+      aria-label: GitHub
+
+articles:
+- title: Walkthrough
+  navbar: ~
+  desc: >
+    Start here. Each tutorial builds on the previous one.
+  contents:
+  - scLASER
+  - data-simulation
+  - longitudinal-pipeline
+- title: Case studies
+  desc: >
+    scLASER applied to published longitudinal single-cell cohorts.
+  contents:
+  - articles/ibd-case-study
+
+reference:
+- title: The scLASER object
+  desc: >
+    Every analysis step reads from and writes to one S4 object.
+  contents:
+  - scLASER
+  - scLASER-class
+  - show,scLASER-method
+- title: Simulate a longitudinal study
+  desc: >
+    Generate cohorts with known time-by-outcome effects for benchmarking and
+    power analysis.
+  contents:
+  - generate_dummy_data
+  - generate_pseudo_pcs_time
+  - plot_celltype_proportions
+- title: Embed and integrate
+  desc: >
+    Visualise cells and remove batch effects before building association
+    scores.
+  contents:
+  - compute_umap
+  - run_harmony
+- title: Association scores and longitudinal testing
+  desc: >
+    Build neighborhood abundance matrix PCs and test them for time-by-outcome
+    interactions with mixed models.
+  contents:
+  - association_nam_scLASER
+  - scLASER_modeling
+- title: Interpret association scores
+  desc: >
+    Relate association scores to cell types and check that they generalise to
+    new patients.
+  contents:
+  - mixOmics_plsda
+  - getEstimatedNAM_CV
+  - getROC_patientBootstrap
+- title: Package
+  contents:
+  - scLASER-package
+
+footer:
+  structure:
+    left: developed_by
+    right: built_with

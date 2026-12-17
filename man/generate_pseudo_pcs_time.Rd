@@ -2,7 +2,7 @@
 % Please edit documentation in R/generate_pseudo_pcs_time.R
 \name{generate_pseudo_pcs_time}
 \alias{generate_pseudo_pcs_time}
-\title{Generate pseudo principal components with time-dependent structure}
+\title{Simulate principal components with longitudinal structure}
 \usage{
 generate_pseudo_pcs_time(
   data,
@@ -38,87 +38,90 @@ generate_pseudo_pcs_time(
 )
 }
 \arguments{
-\item{data}{A data.frame containing per-cell metadata. Each row represents
-one cell/sample and must include the columns specified by the `*_col`
-arguments.}
+\item{data}{A \code{data.frame} with one row per cell containing the columns
+named by the \verb{*_col} arguments.}
 
-\item{n_pcs}{Integer. Number of pseudo PCs to generate.}
+\item{n_pcs}{Integer. Number of PCs to simulate.}
 
-\item{cluster_pcs, disease_pcs, sex_pcs, age_pcs, bmi_pcs, batch_pcs, }{interaction_pcs,visit_pcs,subject_pcs Integer vectors indicating which
-PC indices are influenced by the corresponding metadata variable.
-Use `0` or an empty vector to disable an effect.}
+\item{cluster_pcs, disease_pcs, sex_pcs, age_pcs, bmi_pcs, batch_pcs}{Integer
+vectors of PC indices influenced by cell type, outcome, sex, age, BMI and
+batch respectively. Use \code{0} to switch an effect off. Except for
+\code{cluster_pcs}, the order of these vectors is shuffled before use.}
 
 \item{interaction_pcs}{Integer vector of PC indices influenced by the
-interaction term (from `interact_term_col`). Use `0` or `integer(0)` to
-disable.}
+visit-by-outcome interaction term (\code{interact_term_col}). Use \code{0} to switch
+off.}
 
-\item{visit_pcs}{Integer vector of PC indices influenced by the visit/time
-variable (from `visit_col`). Use `0` or `integer(0)` to disable.}
+\item{visit_pcs}{Integer vector of PC indices influenced by visit
+(\code{visit_col}). Use \code{0} to switch off.}
 
-\item{subject_pcs}{Integer vector of PC indices influenced by subject-level
-structure. (Currently reserved for future extension; kept for API
-completeness.)}
+\item{subject_pcs}{Integer vector reserved for subject-level effects;
+currently not used.}
 
-\item{scale_factor}{Numeric. Controls how variance decays across PCs.
-Higher values produce lower variance for higher-index PCs.}
+\item{scale_factor}{Positive numeric. Controls how fast variance decays
+across PCs; larger values give smaller variance.}
 
-\item{cluster_ratio, disease_ratio, sex_ratio, age_ratio, bmi_ratio, }{batch_ratio,visit_ratio,interaction_ratio,subject_ratio Numeric values
-between 0 and 1 specifying the proportion of variance attributable to
-each factor for PCs listed in the corresponding `*_pcs` argument.}
+\item{cluster_ratio, disease_ratio, sex_ratio, age_ratio, bmi_ratio, batch_ratio}{Numeric between 0 and 1. Weight of cell type, outcome, sex, age, BMI and
+batch signal in the PCs listed in the matching \verb{*_pcs} argument.}
 
-\item{batch_ratio}{Numeric in [0, 1]. Proportion of variance attributable to
-batch effects for PCs listed in `batch_pcs`.}
+\item{visit_ratio, interaction_ratio}{Numeric between 0 and 1. Weight of the
+visit and interaction signal in \code{visit_pcs} and \code{interaction_pcs}.}
 
-\item{visit_ratio}{Numeric in [0, 1]. Proportion of variance attributable to
-visit/time effects for PCs listed in `visit_pcs`.}
+\item{subject_ratio}{Numeric. Reserved for subject-level effects; currently
+not used.}
 
-\item{interaction_ratio}{Numeric in [0, 1]. Proportion of variance
-attributable to the interaction term for PCs listed in `interaction_pcs`.}
+\item{cluster_col, disease_col, sex_col, age_col, bmi_col, batch_col}{Character.
+Column names in \code{data} for cell type, outcome, sex, age, BMI and batch.}
 
-\item{subject_ratio}{Numeric in [0, 1]. Proportion of variance attributable
-to subject effects for PCs listed in `subject_pcs`.}
+\item{visit_col}{Character. Column name in \code{data} for visit or time
+(numeric).}
 
-\item{cluster_col, disease_col, sex_col, age_col, bmi_col, batch_col, }{visit_col,interact_term_col Character scalars giving column names in
-`data` used to derive structured effects.}
+\item{interact_term_col}{Character. Column name in \code{data} for the
+visit-by-outcome interaction term.}
 
-\item{visit_col}{Character scalar. Column name in `data` encoding visit/time.}
-
-\item{interact_term_col}{Character scalar. Column name in `data` encoding the
-interaction term used for `interaction_pcs` (e.g., a visit-by-disease term).}
-
-\item{seed}{Integer. Random seed for reproducibility of the simulated PCs.
-Note that the seed is applied implicitly through repeated calls to
-`rnorm()` and `sample()` inside the function.}
+\item{seed}{Integer. Currently not used; see Details.}
 }
 \value{
-A numeric matrix of dimension `nrow(data) x n_pcs`, where each column
-  corresponds to a simulated pseudo principal component.
+A numeric matrix with \code{nrow(data)} rows and \code{n_pcs} columns named
+\code{PC1}, \code{PC2}, ...
 }
 \description{
-Simulates a matrix of pseudo principal components (PCs) by combining
-Gaussian noise with structured effects derived from metadata variables
-(e.g., cell type, disease status, visit, batch). Each PC can be assigned
-to reflect one or more biological or technical factors with configurable
-signal-to-noise ratios.
+Simulates a matrix of pseudo principal components (PCs) for the cells in
+\code{data}, typically the output of \code{\link[=generate_dummy_data]{generate_dummy_data()}}. Each PC is Gaussian
+noise mixed with structured signal from chosen metadata variables (cell
+type, outcome, visit, their interaction, batch and subject covariates), so
+that downstream steps see realistic cell-type clusters and, optionally,
+longitudinal effects.
 }
 \details{
-This function is primarily intended for simulation and benchmarking of
-longitudinal single-cell analysis workflows.
+PC \code{x} has variance \code{1 / (x * scale_factor)}, so later PCs carry less
+variance. For each variable, the \verb{*_pcs} argument lists the PCs it
+influences and the \verb{*_ratio} argument sets its weight: PC \code{x} becomes
+\verb{(1 - sum of weights) * noise + sum(weight * signal)}, where each signal is
+Gaussian noise centred on the scaled variable. The weight is divided by the
+position of \code{x} in the \verb{*_pcs} vector, so the first listed PC gets the full
+ratio and later ones progressively less.
+
+Random draws use the current random number stream; \code{seed} is not used
+internally. Call \code{\link[=set.seed]{set.seed()}} first for reproducible output.
 }
 \examples{
-\donttest{
-## Example using pre-loaded metadata:
-## meta <- readRDS("path/to/metadata.rds")
-## pcs <- generate_pseudo_pcs_time(
-##   data = meta,
-##   n_pcs = 10,
-##   cluster_pcs = 1:5,
-##   cluster_ratio = 0.3,
-##   visit_pcs = 6:10,
-##   visit_ratio = 0.2,
-##   seed = 123
-## )
-## dim(pcs)
-}
+meta <- generate_dummy_data(
+  n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+  n_individuals = 6, time_points = 2, seed = 1
+)
+set.seed(1)
+pcs <- generate_pseudo_pcs_time(
+  meta,
+  n_pcs = 10,
+  cluster_pcs = 1:10, cluster_ratio = 0.8,
+  scale_factor = 5
+)
+dim(pcs)
 
+# Cell types separate along the first PC
+boxplot(pcs[, "PC1"] ~ meta$cell_type, xlab = "cell type", ylab = "PC1")
+}
+\seealso{
+\code{\link[=generate_dummy_data]{generate_dummy_data()}}, \code{\link[=scLASER]{scLASER()}}.
 }

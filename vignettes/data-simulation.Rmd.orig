@@ -1,0 +1,265 @@
+---
+title: "Simulating longitudinal single-cell data"
+description: >
+  Design cell-type trajectories with effect matrices and simulate two-,
+  three- and five-visit studies with a known time-by-outcome effect.
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Simulating longitudinal single-cell data}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<!-- This file is generated from data-simulation.Rmd.orig by
+     vignettes/precompute.R. Edit the .orig file, not the .Rmd. -->
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment  = "#>",
+  warning  = FALSE,
+  message  = FALSE,
+  fig.width  = 7.5,
+  fig.height = 4.6,
+  dpi = 96,
+  fig.path = "figures/data-simulation-"
+)
+```
+
+Before collecting a longitudinal single-cell cohort, it helps to know how
+many people and visits you need to detect a change of a given size. scLASER
+answers this by simulation: you describe how each cell type should change
+over time in each outcome group, simulate a cohort, and run the analysis
+pipeline on it. This tutorial covers the simulation half.
+
+```{r libraries}
+library(scLASER)
+```
+
+## How effects are specified
+
+Changes in cell-type abundance are written as **effect design matrices**:
+
+- **rows** are cell types (`A`, `B`, ...; major types first, then minor ones),
+- **columns** are visits (`V0`, `V1`, ...),
+- **entries** are proportional changes relative to baseline: `0.30` means 30%
+  more cells, `-0.30` means 30% fewer, `0` means no change.
+
+You supply two matrices: `effect_mat_progressor` for the outcome group
+(`disease = 1`, for example treatment responders) and `effect_mat_control`
+for everyone else (`disease = 0`). A difference between the two matrices that
+changes over visits is a **time-by-outcome interaction**, the signal scLASER
+is designed to detect.
+
+All examples below use seven major and three minor cell types (`A` to `J`),
+30 subjects split evenly between groups, and four batches.
+
+```{r cell-types}
+cell_types <- LETTERS[1:(7 + 3)]
+cell_types
+```
+
+A small helper builds an all-zero effect matrix for a given number of
+visits:
+
+```{r helper}
+empty_effects <- function(time_points) {
+  matrix(
+    0,
+    nrow = length(cell_types), ncol = time_points,
+    dimnames = list(cell_types, paste0("V", 0:(time_points - 1)))
+  )
+}
+```
+
+## Two visits: baseline and follow-up
+
+In the outcome group, major types `A` and `B` and minor types `I` and `J`
+rise or fall by 30% at follow-up. The control group does not change.
+
+```{r two-visits}
+E_prog <- empty_effects(2)
+E_ctrl <- empty_effects(2)
+
+E_prog["A", ] <- c(0, +0.30)
+E_prog["B", ] <- c(0, -0.30)
+E_prog["I", ] <- c(0, +0.30)
+E_prog["J", ] <- c(0, -0.30)
+E_prog
+
+d2 <- generate_dummy_data(
+  n_cells = 150,
+  sd_celltypes = 0.1,
+  n_major_cell_types = 7,
+  n_minor_cell_types = 3,
+  relative_abundance = 0.4,
+  n_individuals = 30,
+  n_batchs = 4,
+  time_points = 2,
+  prop_disease = 0.5,
+  seed = 2020,
+  effect_mat_progressor = E_prog,
+  effect_mat_control    = E_ctrl
+)
+dim(d2)
+head(d2)
+```
+
+Each row is one cell. `plot_celltype_proportions()` shows every subject's
+cell-type percentages across visits, coloured by group:
+
+```{r two-visits-plot, fig.alt = "Cell-type proportions at V0 and V1 for each subject; responders change in types A, B, I and J."}
+obj2 <- scLASER(metadata = d2)
+
+group_labels <- c("0" = "Non-responder", "1" = "Responder")
+group_colors <- c("Non-responder" = "#4DAF4A", "Responder" = "#984EA3")
+
+plot_celltype_proportions(
+  obj2,
+  highlight_cell_types = c("A", "B", "I", "J"),
+  disease_labels = group_labels,
+  disease_colors = group_colors
+)
+```
+
+Cell types marked with an asterisk are the ones given an effect.
+
+## Three visits: a steady trend
+
+With three visits the same cell types keep moving in the same direction,
+reaching a 60% change by `V2`.
+
+```{r three-visits, fig.alt = "Cell-type proportions over three visits; responders show steady increases in A and I and decreases in B and J."}
+E_prog <- empty_effects(3)
+E_ctrl <- empty_effects(3)
+
+E_prog["A", ] <- c(0,  0.30,  0.60)
+E_prog["B", ] <- c(0, -0.30, -0.60)
+E_prog["I", ] <- c(0,  0.30,  0.60)
+E_prog["J", ] <- c(0, -0.30, -0.60)
+
+d3 <- generate_dummy_data(
+  n_cells = 150,
+  sd_celltypes = 0.1,
+  n_major_cell_types = 7,
+  n_minor_cell_types = 3,
+  relative_abundance = 0.4,
+  n_individuals = 30,
+  n_batchs = 4,
+  time_points = 3,
+  prop_disease = 0.5,
+  seed = 2020,
+  effect_mat_progressor = E_prog,
+  effect_mat_control    = E_ctrl
+)
+
+plot_celltype_proportions(
+  scLASER(metadata = d3),
+  highlight_cell_types = c("A", "B", "I", "J"),
+  disease_labels = group_labels,
+  disease_colors = group_colors
+)
+```
+
+## Five visits: a non-linear trajectory
+
+Effects do not have to be monotone. Here the outcome group follows an
+up-down-up trajectory, mirrored for the decreasing cell types. Patterns like
+this are where scLASER's model selection (continuous, categorical or
+quadratic time) matters.
+
+```{r five-visits, fig.alt = "Cell-type proportions over five visits; responders follow a non-linear up-down-up trajectory in A and I, mirrored in B and J."}
+traj <- c(0.00, 0.30, 0.60, 0.20, 0.40)
+
+E_prog <- empty_effects(5)
+E_ctrl <- empty_effects(5)
+E_prog[c("A", "I"), ] <- matrix( traj, nrow = 2, ncol = 5, byrow = TRUE)
+E_prog[c("B", "J"), ] <- matrix(-traj, nrow = 2, ncol = 5, byrow = TRUE)
+E_prog
+
+d5 <- generate_dummy_data(
+  n_cells = 150,
+  sd_celltypes = 0.1,
+  n_major_cell_types = 7,
+  n_minor_cell_types = 3,
+  relative_abundance = 0.4,
+  n_individuals = 30,
+  n_batchs = 4,
+  time_points = 5,
+  prop_disease = 0.5,
+  seed = 2020,
+  effect_mat_progressor = E_prog,
+  effect_mat_control    = E_ctrl
+)
+
+plot_celltype_proportions(
+  scLASER(metadata = d5),
+  highlight_cell_types = c("A", "B", "I", "J"),
+  disease_labels = group_labels,
+  disease_colors = group_colors
+)
+```
+
+## Built-in patterns
+
+If you do not need full control, skip the matrices and pick one of three
+built-in patterns with `interaction_type`. The first
+`n_major_interact_celltypes` major types and the last
+`n_minor_interact_celltypes` minor types change by `fc_interact` in the
+outcome group:
+
+| `interaction_type` | Change in the outcome group |
+|---|---|
+| `"specific"` | visit 1 only |
+| `"differential"` | every visit, including baseline |
+| `"opposite"` | alternates `+fc_interact` and `-fc_interact` across visits |
+
+```{r builtin}
+d_builtin <- generate_dummy_data(
+  n_cells = 150,
+  n_individuals = 30,
+  time_points = 3,
+  fc_interact = 0.4,
+  interaction_type = "specific",
+  n_major_interact_celltypes = 1,
+  n_minor_interact_celltypes = 1,
+  seed = 2020
+)
+table(d_builtin$cell_type, d_builtin$visit)
+```
+
+## Simulating an embedding
+
+scLASER works on a low-dimensional embedding of the cells, normally PCs from
+your expression data. For simulated cohorts, `generate_pseudo_pcs_time()`
+creates pseudo-PCs in which cell types form clusters. `cluster_ratio` sets
+how much of each PC's variance comes from cell identity, and `scale_factor`
+how quickly variance decays across PCs. Other `*_pcs` / `*_ratio` pairs can
+add outcome, visit, batch or covariate structure.
+
+```{r pseudo-pcs}
+set.seed(1234)
+pcs <- generate_pseudo_pcs_time(
+  d3,
+  n_pcs = 20,
+  cluster_pcs = 1:20,
+  cluster_ratio = 0.8,
+  scale_factor = 5
+)
+dim(pcs)
+pcs[1:3, 1:5]
+```
+
+Metadata and PCs together make a complete scLASER object, ready for the
+[analysis pipeline](https://sclaser.readthedocs.io/articles/longitudinal-pipeline.html):
+
+```{r object}
+obj3 <- scLASER(metadata = d3, pcs = pcs)
+obj3
+```
+
+## Session info
+
+```{r session-info}
+sessionInfo()
+```

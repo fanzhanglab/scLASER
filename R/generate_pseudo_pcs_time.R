@@ -1,81 +1,78 @@
-#' Generate pseudo principal components with time-dependent structure
+#' Simulate principal components with longitudinal structure
 #'
-#' Simulates a matrix of pseudo principal components (PCs) by combining
-#' Gaussian noise with structured effects derived from metadata variables
-#' (e.g., cell type, disease status, visit, batch). Each PC can be assigned
-#' to reflect one or more biological or technical factors with configurable
-#' signal-to-noise ratios.
+#' @description
+#' Simulates a matrix of pseudo principal components (PCs) for the cells in
+#' `data`, typically the output of [generate_dummy_data()]. Each PC is Gaussian
+#' noise mixed with structured signal from chosen metadata variables (cell
+#' type, outcome, visit, their interaction, batch and subject covariates), so
+#' that downstream steps see realistic cell-type clusters and, optionally,
+#' longitudinal effects.
 #'
-#' This function is primarily intended for simulation and benchmarking of
-#' longitudinal single-cell analysis workflows.
+#' @details
+#' PC `x` has variance `1 / (x * scale_factor)`, so later PCs carry less
+#' variance. For each variable, the `*_pcs` argument lists the PCs it
+#' influences and the `*_ratio` argument sets its weight: PC `x` becomes
+#' `(1 - sum of weights) * noise + sum(weight * signal)`, where each signal is
+#' Gaussian noise centred on the scaled variable. The weight is divided by the
+#' position of `x` in the `*_pcs` vector, so the first listed PC gets the full
+#' ratio and later ones progressively less.
 #'
-#' @param data A data.frame containing per-cell metadata. Each row represents
-#'   one cell/sample and must include the columns specified by the `*_col`
-#'   arguments.
-#' @param n_pcs Integer. Number of pseudo PCs to generate.
+#' Random draws use the current random number stream; `seed` is not used
+#' internally. Call [set.seed()] first for reproducible output.
 #'
-#' @param cluster_pcs,disease_pcs,sex_pcs,age_pcs,bmi_pcs,batch_pcs,
-#'   interaction_pcs,visit_pcs,subject_pcs Integer vectors indicating which
-#'   PC indices are influenced by the corresponding metadata variable.
-#'   Use `0` or an empty vector to disable an effect.
-#'
-#' @param scale_factor Numeric. Controls how variance decays across PCs.
-#'   Higher values produce lower variance for higher-index PCs.
-#'
-#' @param cluster_ratio,disease_ratio,sex_ratio,age_ratio,bmi_ratio,
-#'   batch_ratio,visit_ratio,interaction_ratio,subject_ratio Numeric values
-#'   between 0 and 1 specifying the proportion of variance attributable to
-#'   each factor for PCs listed in the corresponding `*_pcs` argument.
-#'
-#' @param cluster_col,disease_col,sex_col,age_col,bmi_col,batch_col,
-#'   visit_col,interact_term_col Character scalars giving column names in
-#'   `data` used to derive structured effects.
-#'
-#' @param seed Integer. Random seed for reproducibility of the simulated PCs.
-#'   Note that the seed is applied implicitly through repeated calls to
-#'   `rnorm()` and `sample()` inside the function.
+#' @param data A `data.frame` with one row per cell containing the columns
+#'   named by the `*_col` arguments.
+#' @param n_pcs Integer. Number of PCs to simulate.
+#' @param cluster_pcs,disease_pcs,sex_pcs,age_pcs,bmi_pcs,batch_pcs Integer
+#'   vectors of PC indices influenced by cell type, outcome, sex, age, BMI and
+#'   batch respectively. Use `0` to switch an effect off. Except for
+#'   `cluster_pcs`, the order of these vectors is shuffled before use.
 #' @param interaction_pcs Integer vector of PC indices influenced by the
-#'   interaction term (from `interact_term_col`). Use `0` or `integer(0)` to
-#'   disable.
-#' @param visit_pcs Integer vector of PC indices influenced by the visit/time
-#'   variable (from `visit_col`). Use `0` or `integer(0)` to disable.
-#' @param subject_pcs Integer vector of PC indices influenced by subject-level
-#'   structure. (Currently reserved for future extension; kept for API
-#'   completeness.)
+#'   visit-by-outcome interaction term (`interact_term_col`). Use `0` to switch
+#'   off.
+#' @param visit_pcs Integer vector of PC indices influenced by visit
+#'   (`visit_col`). Use `0` to switch off.
+#' @param subject_pcs Integer vector reserved for subject-level effects;
+#'   currently not used.
+#' @param scale_factor Positive numeric. Controls how fast variance decays
+#'   across PCs; larger values give smaller variance.
+#' @param cluster_ratio,disease_ratio,sex_ratio,age_ratio,bmi_ratio,batch_ratio
+#'   Numeric between 0 and 1. Weight of cell type, outcome, sex, age, BMI and
+#'   batch signal in the PCs listed in the matching `*_pcs` argument.
+#' @param visit_ratio,interaction_ratio Numeric between 0 and 1. Weight of the
+#'   visit and interaction signal in `visit_pcs` and `interaction_pcs`.
+#' @param subject_ratio Numeric. Reserved for subject-level effects; currently
+#'   not used.
+#' @param cluster_col,disease_col,sex_col,age_col,bmi_col,batch_col Character.
+#'   Column names in `data` for cell type, outcome, sex, age, BMI and batch.
+#' @param visit_col Character. Column name in `data` for visit or time
+#'   (numeric).
+#' @param interact_term_col Character. Column name in `data` for the
+#'   visit-by-outcome interaction term.
+#' @param seed Integer. Currently not used; see Details.
 #'
-#' @param batch_ratio Numeric in [0, 1]. Proportion of variance attributable to
-#'   batch effects for PCs listed in `batch_pcs`.
-#' @param visit_ratio Numeric in [0, 1]. Proportion of variance attributable to
-#'   visit/time effects for PCs listed in `visit_pcs`.
-#' @param interaction_ratio Numeric in [0, 1]. Proportion of variance
-#'   attributable to the interaction term for PCs listed in `interaction_pcs`.
-#' @param subject_ratio Numeric in [0, 1]. Proportion of variance attributable
-#'   to subject effects for PCs listed in `subject_pcs`.
+#' @return A numeric matrix with `nrow(data)` rows and `n_pcs` columns named
+#'   `PC1`, `PC2`, ...
 #'
-#' @param visit_col Character scalar. Column name in `data` encoding visit/time.
-#' @param interact_term_col Character scalar. Column name in `data` encoding the
-#'   interaction term used for `interaction_pcs` (e.g., a visit-by-disease term).
-#'
-#' @return A numeric matrix of dimension `nrow(data) x n_pcs`, where each column
-#'   corresponds to a simulated pseudo principal component.
+#' @seealso [generate_dummy_data()], [scLASER()].
+#' @export
 #'
 #' @examples
-#' \donttest{
-#' ## Example using pre-loaded metadata:
-#' ## meta <- readRDS("path/to/metadata.rds")
-#' ## pcs <- generate_pseudo_pcs_time(
-#' ##   data = meta,
-#' ##   n_pcs = 10,
-#' ##   cluster_pcs = 1:5,
-#' ##   cluster_ratio = 0.3,
-#' ##   visit_pcs = 6:10,
-#' ##   visit_ratio = 0.2,
-#' ##   seed = 123
-#' ## )
-#' ## dim(pcs)
-#' }
+#' meta <- generate_dummy_data(
+#'   n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+#'   n_individuals = 6, time_points = 2, seed = 1
+#' )
+#' set.seed(1)
+#' pcs <- generate_pseudo_pcs_time(
+#'   meta,
+#'   n_pcs = 10,
+#'   cluster_pcs = 1:10, cluster_ratio = 0.8,
+#'   scale_factor = 5
+#' )
+#' dim(pcs)
 #'
-#' @export
+#' # Cell types separate along the first PC
+#' boxplot(pcs[, "PC1"] ~ meta$cell_type, xlab = "cell type", ylab = "PC1")
 generate_pseudo_pcs_time <- function(data,
 
                                      n_pcs = 20,

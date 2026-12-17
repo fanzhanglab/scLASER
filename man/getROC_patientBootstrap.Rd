@@ -2,7 +2,8 @@
 % Please edit documentation in R/getROC_patientBootstrap.R
 \name{getROC_patientBootstrap}
 \alias{getROC_patientBootstrap}
-\title{Compute Cell-Type ROC Curves Using Patient-Level Bootstrap}
+\title{ROC analysis of a cell type with patient-level bootstrap confidence
+intervals}
 \usage{
 getROC_patientBootstrap(
   object,
@@ -54,55 +55,55 @@ resampling. Default is \code{2020}.}
 \value{
 A named list containing:
 \describe{
-  \item{\code{roc_obj}}{
-    A \code{roc} object returned by \code{pROC::roc()} for the observed
-    data.
-  }
-  \item{\code{auc}}{
-    Numeric value giving the observed area under the ROC curve.
-  }
-  \item{\code{ci.auc}}{
-    Named numeric vector containing the lower 95 percent bootstrap
-    confidence limit, observed AUC estimate, and upper 95 percent
-    bootstrap confidence limit.
-  }
-  \item{\code{auc_boot}}{
-    Numeric vector containing valid AUC estimates from the patient-level
-    bootstrap iterations.
-  }
-  \item{\code{model}}{
-    The fitted logistic regression model for the observed data.
-  }
-  \item{\code{n_patients}}{
-    Number of unique patients included in the analysis.
-  }
-  \item{\code{n_cells}}{
-    Number of cells included after removing incomplete observations.
-  }
-  \item{\code{n_positive_cells}}{
-    Number of cells belonging to the requested cell type.
-  }
-  \item{\code{n_negative_cells}}{
-    Number of cells not belonging to the requested cell type.
-  }
-  \item{\code{n_valid_boot}}{
-    Number of bootstrap iterations that produced valid AUC estimates.
-  }
-  \item{\code{cell_type}}{
-    The cell type used as the positive class.
-  }
-  \item{\code{cell_type_var}}{
-    Metadata column used for cell-type annotations.
-  }
-  \item{\code{patient_var}}{
-    Metadata column used for patient identifiers.
-  }
-  \item{\code{pc}}{
-    The resolved estimated NAM PC column used in the analysis.
-  }
-  \item{\code{requested_pc}}{
-    The NAM PC name originally supplied to the \code{pc} argument.
-  }
+\item{\code{roc_obj}}{
+A \code{roc} object returned by \code{pROC::roc()} for the observed
+data.
+}
+\item{\code{auc}}{
+Numeric value giving the observed area under the ROC curve.
+}
+\item{\code{ci.auc}}{
+Named numeric vector containing the lower 95 percent bootstrap
+confidence limit, observed AUC estimate, and upper 95 percent
+bootstrap confidence limit.
+}
+\item{\code{auc_boot}}{
+Numeric vector containing valid AUC estimates from the patient-level
+bootstrap iterations.
+}
+\item{\code{model}}{
+The fitted logistic regression model for the observed data.
+}
+\item{\code{n_patients}}{
+Number of unique patients included in the analysis.
+}
+\item{\code{n_cells}}{
+Number of cells included after removing incomplete observations.
+}
+\item{\code{n_positive_cells}}{
+Number of cells belonging to the requested cell type.
+}
+\item{\code{n_negative_cells}}{
+Number of cells not belonging to the requested cell type.
+}
+\item{\code{n_valid_boot}}{
+Number of bootstrap iterations that produced valid AUC estimates.
+}
+\item{\code{cell_type}}{
+The cell type used as the positive class.
+}
+\item{\code{cell_type_var}}{
+Metadata column used for cell-type annotations.
+}
+\item{\code{patient_var}}{
+Metadata column used for patient identifiers.
+}
+\item{\code{pc}}{
+The resolved estimated NAM PC column used in the analysis.
+}
+\item{\code{requested_pc}}{
+The NAM PC name originally supplied to the \code{pc} argument.
+}
 }
 }
 \description{
@@ -123,27 +124,37 @@ duplicating their cells, reducing memory usage for large single-cell
 datasets.
 }
 \examples{
-\dontrun{
-estimatedNAM_CV <- getEstimatedNAM_CV(
-  object = obj,
-  patient_var = "Patient",
-  nfolds = 5,
-  seed = 2020
+\donttest{
+meta <- generate_dummy_data(
+  n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+  n_individuals = 10, time_points = 2, seed = 1
+)
+set.seed(1)
+pcs <- generate_pseudo_pcs_time(meta, n_pcs = 10, cluster_pcs = 1:10,
+                                cluster_ratio = 0.8)
+rownames(pcs) <- rownames(meta)
+obj <- scLASER(metadata = meta, pcs = pcs)
+obj <- run_harmony(obj, batch_col = "sample_id", plot_convergence = FALSE)
+obj@metadata$disease <- as.numeric(obj@metadata$disease)
+obj <- association_nam_scLASER(
+  obj, test_var = "disease", samplem_key = "sample_id",
+  graph_use = "RNA_nn", n_pcs = 5, Nnull = 50, verbose = FALSE
 )
 
-roc_result <- getROC_patientBootstrap(
-  object = obj,
-  estimatedNAM_CV = estimatedNAM_CV,
-  cellType_want = "C3hi CCL19pos fibroblast",
+cv <- getEstimatedNAM_CV(obj, patient_var = "subject_id", nfolds = 5)
+roc_res <- getROC_patientBootstrap(
+  obj,
+  estimatedNAM_CV = cv,
+  cellType_want = "A",
   cell_type_var = "cell_type",
-  patient_var = "Patient",
+  patient_var = "subject_id",
   pc = "PC1",
-  nboot = 2000,
-  seed = 2020
+  nboot = 100
 )
-
-roc_result$auc
-roc_result$ci.auc
+roc_res$ci.auc
 }
 
+}
+\seealso{
+\code{\link[=getEstimatedNAM_CV]{getEstimatedNAM_CV()}}, \code{\link[pROC:roc]{pROC::roc()}}.
 }

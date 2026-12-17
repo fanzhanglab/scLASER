@@ -17,38 +17,47 @@ scLASER(
 )
 }
 \arguments{
-\item{metadata}{A data.frame of cell/sample metadata.}
+\item{metadata}{A \code{data.frame} with one row per cell.}
 
-\item{pcs}{A numeric matrix of principal components (rows aligned to
-\code{metadata}). Or \code{NULL}.}
+\item{pcs}{A numeric matrix of principal components with one row per cell
+(row-aligned with \code{metadata}), or \code{NULL}.}
 
-\item{masc}{A data.frame of MASC/GLM results. Or \code{NULL}.}
+\item{masc}{A \code{data.frame} of MASC / cluster association results, or
+\code{NULL}.}
 
-\item{umap}{A data.frame with columns \code{UMAP1} and \code{UMAP2}. Or \code{NULL}.}
+\item{umap}{A \code{data.frame} with columns \code{UMAP1} and \code{UMAP2}, or \code{NULL}.}
 
-\item{harmony}{A numeric matrix of Harmony-corrected embeddings. Or \code{NULL}.}
+\item{harmony}{A numeric matrix of batch-corrected embeddings with one row
+per cell, or \code{NULL}. Supply this to skip \code{\link[=run_harmony]{run_harmony()}} when you already
+have integrated embeddings.}
 
-\item{nam_pcs}{A numeric matrix of NAM PC embeddings. Or \code{NULL}.}
+\item{nam_pcs}{A numeric matrix of NAM PCs (association scores), or
+\code{NULL}.}
 
-\item{NAM_matrix}{A numeric matrix storing the full NAM embedding matrix. Or \code{NULL}.}
+\item{NAM_matrix}{A numeric matrix holding the neighborhood abundance
+matrix, or \code{NULL}.}
 
-\item{plsda_LV}{A numeric matrix of PLS-DA latent variables. Or \code{NULL}.}
+\item{plsda_LV}{A numeric matrix of PLS-DA latent variables, or \code{NULL}.}
 
-\item{pipeline_output}{A data.frame storing tidy outputs from pipeline steps.
-Or \code{NULL}.}
+\item{pipeline_output}{A \code{data.frame} of pipeline results, or \code{NULL}.}
 }
 \value{
-A \code{\linkS4class{scLASER}} object.
+A \link[=scLASER-class]{scLASER} object.
 }
 \description{
-Construct a \code{\linkS4class{scLASER}} object. This is a lightweight
-constructor that stores provided components into the corresponding slots.
+Builds a \link[=scLASER-class]{scLASER} object from per-cell metadata and,
+optionally, any precomputed embeddings or results. Only \code{metadata} is
+required; every other slot can be filled later by the pipeline functions.
 }
 \examples{
-\donttest{
-## Minimal constructor usage:
-## obj <- scLASER(metadata = data.frame())
-## obj
+meta <- generate_dummy_data(
+  n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+  n_individuals = 6, time_points = 2, seed = 1
+)
+obj <- scLASER(metadata = meta)
+obj
 }
-
+\seealso{
+\code{\link[=generate_dummy_data]{generate_dummy_data()}} and \code{\link[=generate_pseudo_pcs_time]{generate_pseudo_pcs_time()}} to
+simulate inputs.
 }

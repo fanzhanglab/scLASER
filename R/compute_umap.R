@@ -1,35 +1,38 @@
 #' Compute a UMAP embedding from stored PCs
 #'
-#' Computes a two-dimensional UMAP embedding using the principal components
-#' stored in \code{object@pcs} and saves the result in \code{object@umap}
-#' as a data.frame with columns \code{UMAP1} and \code{UMAP2}.
+#' @description
+#' Runs [uwot::umap()] on the principal components in `object@pcs` and stores
+#' the two-dimensional embedding in `object@umap` as a `data.frame` with
+#' columns `UMAP1` and `UMAP2`.
 #'
-#' This is a convenience wrapper around \code{uwot::umap()}.
+#' @param object A [scLASER][scLASER-class] object whose `pcs` slot holds a
+#'   numeric matrix.
+#' @param n_neighbors Integer. Number of nearest neighbours. Larger values
+#'   preserve more global structure. Passed to [uwot::umap()].
+#' @param metric Character. Distance metric, for example `"cosine"` or
+#'   `"euclidean"`. Passed to [uwot::umap()].
+#' @param min_dist Numeric. Minimum distance between embedded points; smaller
+#'   values give tighter clusters. Passed to [uwot::umap()].
+#' @param ... Further arguments passed to [uwot::umap()], such as `seed`,
+#'   `n_threads` or `spread`.
 #'
-#' @param object A \code{\linkS4class{scLASER}} object. Must contain a
-#'   non-\code{NULL} numeric matrix in \code{object@pcs}.
-#' @param n_neighbors Integer. Number of nearest neighbors used in UMAP.
-#'   Larger values preserve more global structure. Passed to
-#'   \code{uwot::umap()}.
-#' @param metric Character. Distance metric for UMAP. Passed to
-#'   \code{uwot::umap()} (e.g., \code{"cosine"}, \code{"euclidean"}).
-#' @param min_dist Numeric. Minimum distance between points in the embedding.
-#'   Smaller values produce tighter clusters. Passed to \code{uwot::umap()}.
-#' @param ... Additional arguments passed to \code{uwot::umap()} (e.g.,
-#'   \code{set_op_mix_ratio}, \code{spread}, \code{n_threads}, \code{seed}).
+#' @return The input object with `object@umap` set to a `data.frame` with
+#'   columns `UMAP1` and `UMAP2` and one row per cell.
 #'
-#' @return The input \code{scLASER} object with \code{object@umap} populated as a
-#'   data.frame containing \code{UMAP1} and \code{UMAP2}.
+#' @seealso [run_harmony()], which uses the same `pcs` slot.
+#' @export
 #'
 #' @examples
-#' \donttest{
-#' ## Example with a precomputed PCs matrix stored in an scLASER object:
-#' ## obj <- readRDS("path/to/your_sclaser_object.rds")
-#' ## obj <- compute_umap(obj, n_neighbors = 30, metric = "cosine", min_dist = 0.01)
-#' ## head(obj@umap)
-#' }
-#'
-#' @export
+#' meta <- generate_dummy_data(
+#'   n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+#'   n_individuals = 6, time_points = 2, seed = 1
+#' )
+#' set.seed(1)
+#' pcs <- generate_pseudo_pcs_time(meta, n_pcs = 5, cluster_pcs = 1:5,
+#'                                 cluster_ratio = 0.8)
+#' obj <- scLASER(metadata = meta, pcs = pcs)
+#' obj <- compute_umap(obj, n_neighbors = 15, seed = 1)
+#' head(obj@umap)
 compute_umap <- function(object,
                          n_neighbors = 30,
                          metric = "cosine",

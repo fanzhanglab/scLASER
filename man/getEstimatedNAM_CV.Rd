@@ -2,7 +2,7 @@
 % Please edit documentation in R/getEstimatedNAM_CV.R
 \name{getEstimatedNAM_CV}
 \alias{getEstimatedNAM_CV}
-\title{Estimate NAM PCs Using Patient-Level Cross-Validation}
+\title{Estimate NAM PCs for held-out patients by cross-validation}
 \usage{
 getEstimatedNAM_CV(
   object,
@@ -38,27 +38,27 @@ Default is \code{TRUE}.}
 \value{
 A named list containing:
 \describe{
-  \item{\code{estimated_nam}}{
-    A numeric matrix containing out-of-fold estimated NAM PCs for every
-    cell. The dimensions and dimnames match \code{object@nam_pcs}.
-  }
-  \item{\code{patient_folds}}{
-    A data.frame containing each patient identifier and its assigned
-    cross-validation fold.
-  }
-  \item{\code{cell_fold}}{
-    A named integer vector giving the cross-validation fold assigned to
-    each cell. Names correspond to cell IDs.
-  }
-  \item{\code{fold_metrics}}{
-    A data.frame containing fold-specific prediction metrics for each
-    NAM PC, including Pearson correlation, RMSE, MAE, and the numbers of
-    training/test patients and cells.
-  }
-  \item{\code{projection_matrices}}{
-    A list containing the fitted Harmony-to-NAM projection matrix from
-    each cross-validation fold.
-  }
+\item{\code{estimated_nam}}{
+A numeric matrix containing out-of-fold estimated NAM PCs for every
+cell. The dimensions and dimnames match \code{object@nam_pcs}.
+}
+\item{\code{patient_folds}}{
+A data.frame containing each patient identifier and its assigned
+cross-validation fold.
+}
+\item{\code{cell_fold}}{
+A named integer vector giving the cross-validation fold assigned to
+each cell. Names correspond to cell IDs.
+}
+\item{\code{fold_metrics}}{
+A data.frame containing fold-specific prediction metrics for each
+NAM PC, including Pearson correlation, RMSE, MAE, and the numbers of
+training/test patients and cells.
+}
+\item{\code{projection_matrices}}{
+A list containing the fitted Harmony-to-NAM projection matrix from
+each cross-validation fold.
+}
 }
 }
 \description{
@@ -77,7 +77,6 @@ an out-of-fold estimated NAM PC value for every cell.
 The function also calculates fold-specific prediction performance metrics,
 including Pearson correlation, root mean squared error (RMSE), and mean
 absolute error (MAE) for each NAM PC.
-
 
 Cross-validation is performed at the patient level rather than the cell
 level to prevent cells from the same patient from appearing in both the
@@ -98,18 +97,30 @@ The fitted mapping is then applied to Harmony embeddings from held-out
 patients to obtain out-of-fold NAM PC estimates.
 }
 \examples{
-\dontrun{
-results <- getEstimatedNAM_CV(
-  object = obj,
-  patient_var = "Patient",
-  nfolds = 5,
-  seed = 2020,
-  add_intercept = TRUE
+\donttest{
+meta <- generate_dummy_data(
+  n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+  n_individuals = 10, time_points = 2, seed = 1
+)
+set.seed(1)
+pcs <- generate_pseudo_pcs_time(meta, n_pcs = 10, cluster_pcs = 1:10,
+                                cluster_ratio = 0.8)
+rownames(pcs) <- rownames(meta)
+obj <- scLASER(metadata = meta, pcs = pcs)
+obj <- run_harmony(obj, batch_col = "sample_id", plot_convergence = FALSE)
+obj@metadata$disease <- as.numeric(obj@metadata$disease)
+obj <- association_nam_scLASER(
+  obj, test_var = "disease", samplem_key = "sample_id",
+  graph_use = "RNA_nn", n_pcs = 5, Nnull = 50, verbose = FALSE
 )
 
-head(results$fold_metrics)
-results$estimated_nam[1:5, 1:5]
-results$patient_folds
+cv <- getEstimatedNAM_CV(obj, patient_var = "subject_id", nfolds = 5)
+head(cv$fold_metrics)
+cv$patient_folds
 }
 
+}
+\seealso{
+\code{\link[=association_nam_scLASER]{association_nam_scLASER()}} for the NAM PCs,
+\code{\link[=getROC_patientBootstrap]{getROC_patientBootstrap()}}, which uses the estimates.
 }

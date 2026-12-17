@@ -1,107 +1,96 @@
+# scLASER <img src="man/figures/logo.png" align="right" width="140" alt="scLASER logo" />
 
-
+<!-- badges: start -->
 [![R-CMD-check](https://github.com/fanzhanglab/scLASER/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/fanzhanglab/scLASER/actions/workflows/R-CMD-check.yaml)
+[![Documentation](https://img.shields.io/badge/docs-sclaser.readthedocs.io-7B3F8C)](https://sclaser.readthedocs.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-![Visitors](https://visitor-badge.laobi.icu/badge?page_id=fanzhanglab.scLASER)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25096805.svg)](https://doi.org/10.5281/zenodo.25096805)
+<!-- badges: end -->
 
+**Single-cell Longitudinal Analysis, Simulation, and Visualization**
 
+Longitudinal single-cell clinical studies follow the same people over time,
+which makes it possible to track how their cells change, for example over a
+course of treatment. Methods for modelling these within-person changes, and
+for estimating how large a study needs to be, are still limited.
 
+scLASER **detects time-dependent cellular neighborhood dynamics** and
+**simulates longitudinal single-cell data sets for power estimation**. In
+benchmarks it is especially sensitive to **non-linear** temporal patterns. In
+inflammatory bowel disease it reveals treatment-responsive NOTCH3<sup>+</sup>
+stromal trajectories, and in COVID-19 it identifies distinct axes of T cell
+activity over disease progression.
 
-<h1 style="font-size: 38px;">scLASER</h1>
+<img src="man/figures/scLASER-overview.png" width="100%" alt="scLASER overview: the simulator, simulated cell-type trajectories, power across effect sizes and cohort sizes, association scores on a UMAP, and ROC curves for cell types." />
 
-<img src="inst/logo/scLASER_hex.png" align="right" width="220" alt="scLASER logo"/>
+## What scLASER does
 
-<p style="font-size: 18px; line-height: 1.6;">
-Longitudinal single-cell clinical studies enable tracking within-individual cellular dynamics, but methods for modeling temporal phenotypic changes and estimating power remain limited. We present <strong>scLASER</strong>, a framework <strong>detecting time-dependent cellular neighborhood dynamics</strong> and <strong>simulating longitudinal single-cell datasets for power estimation</strong>. Across benchmarks, scLASER shows <strong>superior sensitivity</strong>, particularly for <strong>non-linear temporal</strong> patterns. Applications to inflammatory bowel disease reveal treatment-responsive NOTCH3+ stromal trajectories, while analysis of COVID-19 data identifies distinct axes of T cell activity over disease progression. scLASER enables robust longitudinal single-cell analysis and optimization of study design.
-</p>
-
-<br/>
-
-<img width="100%" align="center" src="https://github.com/fanzhanglab/scLASER/blob/main/docs/figure.png?raw=true">
-
-**What does scLASER do?**  
-- ***Simulate*** multi-timepoint longitudinal single-cell datasets with distinct dynamic patterns for clinical outcome (e.g., treatment response). 
-- ***Detect*** time-dependent cellular dynamics (linear and nonlinear) associated with treatment response.  
-- ***Generate*** a per-cell association score quantifying each cell's contribution to time x response.  
-- ***Validate*** cell-type classification performance for predicting time x response interactions.
-
-
-<br/>
+- **Simulate** multi-visit single-cell cohorts in which chosen cell types
+  change over time differently between outcome groups (for example treatment
+  responders and non-responders).
+- **Detect** linear and non-linear time-dependent cellular dynamics associated
+  with the outcome, using mixed models on neighborhood abundance matrix PCs.
+- **Score** every cell with an association score that measures its
+  contribution to the time-by-outcome effect.
+- **Validate** how well association scores identify cell types in held-out
+  patients, with patient-level cross-validation and bootstrap.
 
 ## Installation
 
-To install the latest development version directly from GitHub:
+scLASER depends on [mixOmics](https://bioconductor.org/packages/mixOmics/)
+from Bioconductor. `remotes` installs it automatically:
 
 ```r
-
-devtools::install_github("fanzhanglab/scLASER")
-
+# install.packages("remotes")
+remotes::install_github("fanzhanglab/scLASER")
 ```
 
-<br/>
-
-### Dependencies
+## Quick start
 
 ```r
-- R (>= 4.1.0)
-- methods
-- stats
-- utils
-- Matrix
-- nlme
-- purrr
-- uwot
-- Seurat
-- harmony
-- broom.mixed
-- moments
+library(scLASER)
+
+# 1. Simulate a three-visit study
+meta <- generate_dummy_data(n_cells = 100, n_individuals = 30, time_points = 3,
+                            seed = 1)
+pcs  <- generate_pseudo_pcs_time(meta, n_pcs = 20, cluster_ratio = 0.8)
+
+# 2. Build the object, embed and integrate
+obj <- scLASER(metadata = meta, pcs = pcs)
+obj <- compute_umap(obj)
+obj <- run_harmony(obj, batch_col = "sample_id", plot_convergence = FALSE)
+
+# 3. Association scores
+obj@metadata$disease <- as.numeric(obj@metadata$disease)
+obj <- association_nam_scLASER(obj, test_var = "disease",
+                               samplem_key = "sample_id", graph_use = "RNA_nn",
+                               batches = "batch", covs = c("age", "sex"))
+
+# 4. Test for time-by-outcome interactions
+obj <- scLASER_modeling(obj, disease_var = "disease", time_var = "visit")
+head(obj@pipeline_output)
 ```
 
+## Documentation
 
-<br/>
+Tutorials and the full function reference are at
+**<https://sclaser.readthedocs.io/>**:
 
-## Tutorials
+| | |
+|:--|:--|
+| [Get started](https://sclaser.readthedocs.io/articles/scLASER.html) | The whole workflow on one page |
+| [Simulating longitudinal data](https://sclaser.readthedocs.io/articles/data-simulation.html) | Effect matrices, built-in patterns and pseudo-PCs |
+| [Longitudinal analysis pipeline](https://sclaser.readthedocs.io/articles/longitudinal-pipeline.html) | Every step on a 110,000-cell simulated study |
+| [Case study: IBD](https://sclaser.readthedocs.io/articles/ibd-case-study.html) | Anti-TNF response in a published cohort |
+| [Reference](https://sclaser.readthedocs.io/reference/index.html) | All functions, grouped by workflow step |
 
-- [scLASER longitudinal data analytical tutorial](https://fanzhanglab.github.io/scLASER/vignettes/scLASER_longitudinal_analytical_pipeline.html)  
-  Detecting cellular neighborhood dynamics for time-dependent clinical outcome changes (e.g., treatment response, disease progression).
+## Citation
 
-- [scLASER longitudinal data simulation tutorial](https://fanzhanglab.github.io/scLASER/vignettes/scLASER_longitudinal_data_simulation_tutorial.html)  
-  Simulating longitudinal single-cell datasets with user-defined clinical outcome trajectories, number of timepoints, demographic structures, number of individuals, number of cells, and technical variability.
+Run `citation("scLASER")` in R, or cite the software archive
+<https://doi.org/10.5281/zenodo.25096805>.
 
-- [scLASER applied on IBD dataset](https://fanzhanglab.github.io/scLASER/vignettes/apply_scLASER_on_IBD.html) <br/>
-  Identifying treatment-responsive NOTCH3+ stromal trajectories in longitudinal single-cell data from inflammatory bowel disease.
+## Contact
 
-
-
-<br/>
-
-## Citations
-
-If you use scLASER in your research, please cite:
-
-Vanderlinden LA, Vargas J, Inamo J, Young J, Wang C, Zhang F. (2026). *scLASER: a robust framework for simulating and detecting time-dependent single-cell dynamics in longitudinal studies.* bioRxiv. https://doi.org/10.64898/2026.05.04.722712
-
-This manuscript has been accepted in principle for publication in *Cell Reports Methods*.
-<br/>
-
-## Help, Suggestion and Contribution
-
-Using github [**issues**](https://github.com/fanzhanglab/scLaser/issues)
-section, if you have any question, comments, suggestions, or to report
-coding related issues of scLASER is highly encouraged than sending
-emails.
-
-- Please **check the GitHub
-  [issues](https://github.com/fanzhanglab/scLASER/issues)** for similar
-  issues that has been reported and resolved. This helps the team to
-  focus on adding new features and working on cool projects instead of
-  resolving the same issues!
-- **Examples** are required when filing a GitHub issue. In certain
-  cases, please share your scLASER object and related codes to understand
-  the issues.
-  
-<br/>
-
-## Contact 
-
-Please contact [fanzhanglab@gmail.com](fanzhanglab@gmail.com) for further questions or potential collaborative opportunities!
+scLASER is developed in the [Fan Zhang Lab](https://fanzhanglab.org) at the
+University of Colorado Anschutz Medical Campus. Please report bugs and
+questions as [GitHub issues](https://github.com/fanzhanglab/scLASER/issues).
