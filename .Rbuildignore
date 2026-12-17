@@ -12,3 +12,5 @@
 ^vignettes/precompute\.R$
 ^README\.Rmd$
 ^Rplots\.pdf$
+^vignettes/scLASER_longitudinal_.*\.html$
+^vignettes/apply_scLASER_on_IBD\.html$

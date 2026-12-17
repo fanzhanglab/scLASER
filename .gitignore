@@ -3,6 +3,5 @@
 .RData
 docs/
 inst/doc
-vignettes/*.html
 vignettes/articles/*.html
 Rplots.pdf
