@@ -1,4 +1,4 @@
-# scLASER 0.0.0.9000
+# scLASER 1.0.0
 
 ## Documentation
 

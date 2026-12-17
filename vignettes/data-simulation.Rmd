@@ -361,7 +361,7 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] scLASER_0.0.0.9000
+#> [1] scLASER_1.0.0
 #> 
 #> loaded via a namespace (and not attached):
 #>   [1] deldir_2.0-4           pbapply_1.7-2          pROC_1.18.5           

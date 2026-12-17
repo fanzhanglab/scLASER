@@ -1,6 +1,6 @@
 Package: scLASER
 Title: Single-Cell Longitudinal Analysis, Simulation, and Visualization
-Version: 0.0.0.9000
+Version: 1.0.0
 Authors@R: c(
     person("Lauren", "Vanderlinden", , "lauren.vanderlinden@cuanschutz.edu", role = "aut"),
     person("Juan", "Vargas", , "juan.vargas@cuanschutz.edu", role = c("aut", "cre")),
