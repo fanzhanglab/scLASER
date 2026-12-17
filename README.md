@@ -2,6 +2,8 @@
 
 [![R-CMD-check](https://github.com/fanzhanglab/scLASER/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/fanzhanglab/scLASER/actions/workflows/R-CMD-check.yaml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Documentation](https://img.shields.io/badge/docs-sclaser.readthedocs.io-7B3F8C)](https://sclaser.readthedocs.io/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25096805.svg)](https://doi.org/10.5281/zenodo.25096805)
 ![Visitors](https://visitor-badge.laobi.icu/badge?page_id=fanzhanglab.scLASER)
 
 
@@ -17,7 +19,7 @@ Longitudinal single-cell clinical studies enable tracking within-individual cell
 
 <br/>
 
-<img width="100%" align="center" src="https://github.com/fanzhanglab/scLASER/blob/main/docs/figure.png?raw=true">
+<img width="100%" align="center" src="man/figures/scLASER-overview.png">
 
 **What does scLASER do?**  
 - ***Simulate*** multi-timepoint longitudinal single-cell datasets with distinct dynamic patterns for clinical outcome (e.g., treatment response). 

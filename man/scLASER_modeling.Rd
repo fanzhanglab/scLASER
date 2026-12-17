@@ -2,7 +2,7 @@
 % Please edit documentation in R/scLASER_modeling.R
 \name{scLASER_modeling}
 \alias{scLASER_modeling}
-\title{Fit longitudinal mixed models across all NAM PCs}
+\title{Test association scores for time-by-outcome interactions}
 \usage{
 scLASER_modeling(
   object,
@@ -14,62 +14,100 @@ scLASER_modeling(
 )
 }
 \arguments{
-\item{object}{A \code{\linkS4class{scLASER}} object with \code{@metadata} and
-\code{@nam_pcs}. Each NAM PC is modeled as an outcome.}
+\item{object}{A \link[=scLASER-class]{scLASER} object with \code{metadata} and
+\code{nam_pcs} (from \code{\link[=association_nam_scLASER]{association_nam_scLASER()}}) row-aligned, one row per
+cell. Column names of \code{nam_pcs} must not clash with metadata columns.}
 
-\item{disease_var}{Character scalar. Column name in \code{object@metadata}
-indicating group/disease status (coerced to factor internally).}
+\item{disease_var}{Character. Column of \code{object@metadata} with the outcome
+group.}
 
-\item{time_var}{Character scalar. Column name in \code{object@metadata}
-indicating time/visit.}
+\item{time_var}{Character. Column of \code{object@metadata} with time or visit,
+numeric.}
 
-\item{covariates}{Optional character vector of additional covariate column
-names in \code{object@metadata} to include as fixed effects (e.g.
-\code{c("age", "sex")}). Use \code{NULL} or \code{character(0)} to omit.}
+\item{covariates}{Optional character vector of further fixed-effect
+columns, such as \code{c("age", "sex")}. \code{NULL} or \code{character(0)} for none.}
 
-\item{subject_var}{Character scalar. Column name identifying subjects for the
-level-1 random intercept.}
+\item{subject_var}{Character. Column identifying subjects (outer random
+intercept).}
 
-\item{sample_var}{Character scalar. Column name identifying samples nested
-within subjects for the level-2 random intercept.}
+\item{sample_var}{Character. Column identifying samples within subjects
+(inner random intercept).}
 }
 \value{
-The input \code{scLASER} object with \code{object@pipeline_output}
-  populated. The table includes, per PC: the selected model (3+ time points),
-  fixed-effect coefficient rows, test statistics, and an LRT p-value for the
-  interaction.
+The input object with \code{object@pipeline_output} set to a
+\code{data.frame} with one row per fixed-effect coefficient per NAM PC and
+columns:
+\describe{
+\item{\code{NAMscore}}{NAM PC name.}
+\item{\code{best_model}}{Selected time model (three or more time points
+only).}
+\item{\code{coefficient}}{Fixed-effect term. Interaction terms contain
+\code{":"}.}
+\item{\code{Value}, \code{Std.Error}, \code{DF}, \code{t.value}, \code{p.value}}{Fixed-effect
+estimates and Wald tests from \code{\link[nlme:summary.lme]{nlme::summary.lme()}}.}
+\item{\code{lrt_pval}}{Likelihood ratio test p-value for the interaction,
+repeated on every row of the PC.}
+\item{\code{AIC}}{AIC of the selected model (three or more time points
+only).}
+}
 }
 \description{
-Fits mixed-effects models for each NAM PC stored in \code{object@nam_pcs}
-using metadata from \code{object@metadata}. The function adapts to the number
-of unique time points in \code{time_var}:
+Fits a linear mixed-effects model (\code{\link[nlme:lme]{nlme::lme()}}) for every NAM PC in
+\code{object@nam_pcs}, with the association score as the response, and tests
+whether its trajectory over time differs between outcome groups. Results
+are stored in \code{object@pipeline_output}.
 }
 \details{
+All models include \code{disease_var}, \code{time_var}, any \code{covariates} as fixed
+effects and random intercepts for samples nested within subjects
+(\code{~ 1 | subject_var/sample_var}), and are fitted by maximum likelihood.
+
+\strong{Two time points.} A full model with \code{disease_var * time_var} is compared
+with the null model \code{disease_var + time_var} by a likelihood ratio test.
+\code{disease_var} is used as stored (numeric or factor).
+
+\strong{Three or more time points.} \code{disease_var} is converted to a factor and
+three full models are fitted:
 \itemize{
-  \item For \strong{2 time points}, fits two \code{nlme::lme()} models per PC:
-  a full model with \code{disease_var * time_var} and a matched null without
-  the interaction, then computes an LRT p-value.
-  \item For \strong{3+ time points}, fits and compares three candidate models
-  (continuous time, categorical time, quadratic time) by AIC, selects the best,
-  and computes an LRT versus the matched null (no interaction for the chosen
-  time specification).
+\item time as continuous: \code{disease * time};
+\item time as categorical: \code{disease * factor(time)};
+\item quadratic time: \code{disease * time + disease * time^2}.
 }
 
-Results are saved to \code{object@pipeline_output} as a tidy data.frame.
+The model with the lowest AIC is kept and compared by a likelihood ratio
+test with the matching model without the interaction terms.
 }
 \examples{
 \donttest{
-## Requires an scLASER object with metadata and NAM PCs:
-## obj <- readRDS("path/to/your_sclaser_object.rds")
-## obj <- scLASER_modeling(
-##   obj,
-##   disease_var = "disease",
-##   time_var    = "visit",
-##   covariates  = c("age", "sex"),
-##   subject_var = "subject_id",
-##   sample_var  = "sample_id"
-## )
-## head(obj@pipeline_output)
-}
+meta <- generate_dummy_data(
+  n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+  n_individuals = 16, time_points = 3, seed = 2
+)
+set.seed(2)
+pcs <- generate_pseudo_pcs_time(meta, n_pcs = 10, cluster_pcs = 1:10,
+                                cluster_ratio = 0.8)
+obj <- scLASER(metadata = meta, pcs = pcs)
+obj <- run_harmony(obj, batch_col = "sample_id", plot_convergence = FALSE)
+obj@metadata$disease <- as.numeric(obj@metadata$disease)
+obj <- association_nam_scLASER(
+  obj, test_var = "disease", samplem_key = "sample_id",
+  graph_use = "RNA_nn", batches = "batch", n_pcs = 5, Nnull = 50,
+  verbose = FALSE
+)
 
+obj <- scLASER_modeling(
+  obj,
+  disease_var = "disease",
+  time_var    = "visit",
+  covariates  = c("age", "sex"),
+  subject_var = "subject_id",
+  sample_var  = "sample_id"
+)
+# Interaction terms with their likelihood ratio test p-values
+res <- obj@pipeline_output
+res[grepl(":", res$coefficient), c("NAMscore", "best_model", "lrt_pval")]
+}
+}
+\seealso{
+\code{\link[=association_nam_scLASER]{association_nam_scLASER()}} to compute the association scores.
 }

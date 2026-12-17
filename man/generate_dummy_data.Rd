@@ -2,7 +2,7 @@
 % Please edit documentation in R/generate_dummy_data.R
 \name{generate_dummy_data}
 \alias{generate_dummy_data}
-\title{Simulate longitudinal single-cell data with interacting cell types}
+\title{Simulate longitudinal single-cell metadata}
 \usage{
 generate_dummy_data(
   n_cells = 3000,
@@ -29,60 +29,144 @@ generate_dummy_data(
 )
 }
 \arguments{
-\item{n_cells}{Baseline cells per major cell type per sample.}
+\item{n_cells}{Integer. Target number of cells per major cell type per
+sample.}
 
-\item{sd_celltypes}{Relative SD for counts.}
+\item{sd_celltypes}{Numeric between 0 and 1. Relative half-width of the
+uniform range around each target count.}
 
-\item{n_major_cell_types}{Number of major cell types.}
+\item{n_major_cell_types}{Integer. Number of major (abundant) cell types.}
 
-\item{n_minor_cell_types}{Number of minor cell types.}
+\item{n_minor_cell_types}{Integer. Number of minor (rare) cell types.}
 
-\item{relative_abundance}{Baseline minor:major ratio.}
+\item{relative_abundance}{Numeric. Size of a minor cell type relative to a
+major one.}
 
-\item{n_major_interact_celltypes}{How many major types are "interacting".}
+\item{n_major_interact_celltypes}{Integer. Number of major cell types with
+a built-in effect (ignored when design matrices are given).}
 
-\item{n_minor_interact_celltypes}{How many minor types are "interacting".}
+\item{n_minor_interact_celltypes}{Integer. Number of minor cell types with
+a built-in effect (ignored when design matrices are given).}
 
-\item{n_individuals}{Number of subjects.}
+\item{n_individuals}{Integer. Number of subjects.}
 
-\item{n_batchs}{Number of batches.}
+\item{n_batchs}{Integer. Number of batches; subjects are assigned to
+batches in turn.}
 
-\item{interaction_feature}{Name of the time/visit variable (e.g. "visit").}
+\item{interaction_feature}{Character. Name of the time variable, used only
+to label the \code{interaction} column.}
 
-\item{time_points}{Number of longitudinal time points (>= 2).}
+\item{time_points}{Integer, at least 2. Number of visits (coded
+\verb{0, 1, ..., time_points - 1}).}
 
-\item{test_var}{Name of the disease/exposure variable (e.g. "disease").}
+\item{test_var}{Character. Name of the outcome variable. Outcome values are
+always stored in \code{disease}; if \code{test_var} differs, a copy is added under
+that name.}
 
-\item{prop_disease}{Proportion of diseased subjects.}
+\item{prop_disease}{Numeric between 0 and 1. Proportion of subjects in the
+outcome group (\code{disease = 1}).}
 
-\item{fc_interact}{Effect magnitude used by the default effect patterns.}
+\item{fc_interact}{Numeric. Effect size used by the built-in patterns.}
 
-\item{interaction_type}{One of "specific", "differential", or "opposite"
-for the default longitudinal pattern (when design matrices are not given).}
+\item{interaction_type}{One of \code{"specific"}, \code{"differential"} or
+\code{"opposite"}; the built-in pattern (see Details).}
 
-\item{seed}{Random seed.}
+\item{seed}{Integer. Random seed.}
 
-\item{visit_effects_progressor}{Optional vector of length `time_points`
-for default progressor visit effects (ignored if design matrices given).}
+\item{visit_effects_progressor}{Optional numeric vector of length
+\code{time_points} with outcome-group effects per visit, replacing the
+built-in pattern.}
 
-\item{visit_effects_control}{Optional vector of length `time_points`
-for default control visit effects (ignored if design matrices given).}
+\item{visit_effects_control}{Optional numeric vector of length
+\code{time_points} with control-group effects per visit. Defaults to zeros.}
 
-\item{direction_by_cluster}{Optional vector of +1 / -1 per interacting
-cell type (ignored if design matrices given).}
+\item{direction_by_cluster}{Optional vector of \code{1} and \code{-1}, one per
+interacting cell type (recycled), giving the sign of each cell type's
+effect.}
 
-\item{effect_mat_progressor}{Optional numeric matrix of dimension
-`n_cell_types x time_points` giving effect sizes for progressors.
-Rows correspond to cell types (by name or order), columns to visits
-(0..time_points-1). If provided (along with `effect_mat_control`),
-overrides `visit_effects_*` and `direction_by_cluster`.}
+\item{effect_mat_progressor}{Optional numeric matrix
+(cell types x \code{time_points}) of effects in the outcome group. Must be
+given together with \code{effect_mat_control}.}
 
-\item{effect_mat_control}{Optional numeric matrix of same dimension as
-`effect_mat_progressor` giving effects for controls.}
+\item{effect_mat_control}{Optional numeric matrix of the same shape with
+effects in the control group.}
 }
 \value{
-A data.frame of simulated single-cell metadata.
+A \code{data.frame} with one row per simulated cell (rows shuffled) and
+columns:
+\describe{
+\item{\code{sample_id}}{Sample identifier, \code{"<subject>_V<visit>"}.}
+\item{\code{cell_type}}{Cell type label (\code{"A"}, \code{"B"}, ...).}
+\item{\code{subject_id}}{Subject identifier.}
+\item{\code{visit}}{Visit number, starting at 0.}
+\item{\code{sex}}{Simulated sex, 0 or 1.}
+\item{\code{disease}}{Outcome group, 0 (control) or 1.}
+\item{\code{age}, \code{bmi}}{Simulated subject covariates.}
+\item{\code{batch}}{Batch, a factor.}
+\item{\code{interaction}}{Label \code{"<interaction_feature>:<test_var>"}.}
+\item{\code{interact_term}}{Product of visit and outcome.}
+}
 }
 \description{
-Simulate longitudinal single-cell data with interacting cell types
+Simulates per-cell metadata for a longitudinal single-cell study in which
+subjects are sampled at several visits and split into two outcome groups
+(for example responders and non-responders). Selected cell types change in
+abundance over visits, differently in each group, so the data contain a
+known time-by-outcome interaction for benchmarking and power analysis.
+}
+\details{
+For every sample (subject x visit), each major cell type receives about
+\code{n_cells} cells and each minor cell type about
+\code{n_cells * relative_abundance} cells, drawn uniformly within
+\verb{+/- sd_celltypes} of that target. Cell types are named \code{"A"}, \code{"B"}, ...
+(majors first, then minors).
+
+Abundance changes are multiplicative: a count \code{n} becomes
+\code{round(n * (1 + effect))}. They can be specified in two ways:
+\itemize{
+\item \strong{Effect design matrices} (recommended). Supply both
+\code{effect_mat_progressor} and \code{effect_mat_control}, numeric matrices with
+one row per cell type and one column per visit. Entry \verb{[k, t]} is the
+proportional change of cell type \code{k} at visit \code{t}, for example \code{0.3} for
+a 30\% increase. Row names, if present, must be the cell type letters.
+This overrides \code{interaction_type}, \code{fc_interact}, \verb{visit_effects_*} and
+\code{direction_by_cluster}.
+\item \strong{Built-in patterns.} The first \code{n_major_interact_celltypes} major and
+last \code{n_minor_interact_celltypes} minor cell types are "interacting".
+Their effect in the outcome group (\code{disease = 1}) follows
+\code{interaction_type}: \code{"specific"} changes visit 1 only by \code{fc_interact};
+\code{"differential"} changes every visit by \code{fc_interact}; \code{"opposite"}
+alternates \code{+fc_interact} and \code{-fc_interact} across visits. The control
+group is unchanged unless \code{visit_effects_control} is given.
+}
+
+The function calls \code{\link[=set.seed]{set.seed()}} with \code{seed}, so it changes the global
+random number stream.
+}
+\examples{
+# Built-in pattern: cell types A and F rise at visit 1 in the outcome group
+sim <- generate_dummy_data(
+  n_cells = 30, n_major_cell_types = 4, n_minor_cell_types = 2,
+  n_individuals = 8, time_points = 2, fc_interact = 0.5,
+  interaction_type = "specific", seed = 1
+)
+head(sim)
+table(sim$cell_type, sim$visit)
+
+# Design matrices: cell type A grows steadily in the outcome group
+cell_types <- LETTERS[1:6]
+E_prog <- matrix(0, 6, 3, dimnames = list(cell_types, paste0("V", 0:2)))
+E_ctrl <- E_prog
+E_prog["A", ] <- c(0, 0.3, 0.6)
+sim3 <- generate_dummy_data(
+  n_cells = 30, n_major_cell_types = 4, n_minor_cell_types = 2,
+  n_individuals = 8, time_points = 3, seed = 1,
+  effect_mat_progressor = E_prog, effect_mat_control = E_ctrl
+)
+nrow(sim3)
+}
+\seealso{
+\code{\link[=generate_pseudo_pcs_time]{generate_pseudo_pcs_time()}} to simulate a matching embedding,
+\code{\link[=plot_celltype_proportions]{plot_celltype_proportions()}} to visualise the simulated trajectories,
+and \code{vignette("data-simulation", package = "scLASER")}.
 }

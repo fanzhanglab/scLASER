@@ -2,7 +2,7 @@
 % Please edit documentation in R/run_harmony.R
 \name{run_harmony}
 \alias{run_harmony}
-\title{Run Harmony batch correction on stored NAM PCs}
+\title{Run Harmony batch correction on stored PCs}
 \usage{
 run_harmony(
   object,
@@ -17,55 +17,71 @@ run_harmony(
 )
 }
 \arguments{
-\item{object}{A \code{\linkS4class{scLASER}} object. Must contain a non-\code{NULL}
-matrix in \code{object@pcs} and a data.frame in \code{object@metadata}.}
+\item{object}{A \link[=scLASER-class]{scLASER} object with a numeric \code{pcs} matrix
+and a \code{metadata} data frame with the same number of rows.}
 
-\item{batch_col}{Character scalar. Column name in \code{object@metadata} that
-encodes batch / sample / donor labels for integration (default \code{"sample_id"}).
-This column is coerced to a factor internally.}
+\item{batch_col}{Character. Column of \code{object@metadata} holding the batch
+labels to integrate over, such as sample or donor. It is converted to a
+factor.}
 
-\item{theta}{Numeric. Harmony diversity clustering penalty parameter
-(passed to \code{harmony::HarmonyMatrix()}).}
+\item{theta}{Numeric. Diversity clustering penalty; larger values give
+stronger integration.}
 
-\item{do_pca}{Logical. If \code{TRUE}, Harmony will perform PCA internally.
-If \code{FALSE} (default), Harmony uses \code{object@pcs} as the input
-embedding.}
+\item{do_pca}{Logical. Must be \code{FALSE}. Kept for backward compatibility:
+harmony (>= 1.0.0) no longer runs PCA itself, so supply PCs in
+\code{object@pcs}.}
 
-\item{epsilon.cluster}{Numeric. Convergence tolerance for the clustering step.
-Passed to \code{harmony::HarmonyMatrix()}.}
+\item{epsilon.cluster}{Numeric. Convergence tolerance of the clustering
+step.}
 
-\item{epsilon.harmony}{Numeric. Convergence tolerance for Harmony correction.
-Passed to \code{harmony::HarmonyMatrix()}.}
+\item{epsilon.harmony}{Numeric. Convergence tolerance of the correction
+step. \code{-Inf} turns off early stopping.}
 
-\item{max.iter.cluster}{Integer. Maximum number of clustering iterations.}
+\item{max.iter.cluster}{Integer. Maximum clustering iterations per round.}
 
-\item{max.iter.harmony}{Integer. Maximum number of Harmony iterations.}
+\item{max.iter.harmony}{Integer. Maximum number of Harmony rounds.}
 
-\item{plot_convergence}{Logical. If \code{TRUE}, Harmony may display convergence
-diagnostics/plots depending on the Harmony implementation.}
+\item{plot_convergence}{Logical. If \code{TRUE}, Harmony plots the objective
+function across rounds.}
 }
 \value{
-The input \code{scLASER} object with \code{object@harmony} populated as a
-  numeric matrix of harmonized embeddings.
+The input object with \code{object@harmony} set to a numeric matrix
+(cells x components) of batch-corrected embeddings.
 }
 \description{
-Applies Harmony integration to the principal components stored in
-\code{object@pcs} using batch information from \code{object@metadata}.
-The harmonized embeddings are stored in \code{object@harmony} as a matrix
-with the same row/column names as \code{object@pcs}.
+Integrates the principal components in \code{object@pcs} across the batches
+given by a metadata column using \code{\link[harmony:RunHarmony]{harmony::RunHarmony()}}, and stores the
+corrected embedding in \code{object@harmony}. The corrected matrix keeps the row
+and column names of \code{object@pcs}.
 }
 \details{
-This is a convenience wrapper around \code{harmony::HarmonyMatrix()}.
+The \verb{epsilon.*} and \verb{max.iter.*} arguments keep the names used by earlier
+versions of harmony and are translated to the current interface:
+\code{max.iter.harmony} becomes \code{max_iter}, the remaining tuning values are passed
+through \code{\link[harmony:harmony_options]{harmony::harmony_options()}}, and early stopping is switched off
+when \code{epsilon.harmony = -Inf} (the default), so that exactly
+\code{max.iter.harmony} rounds are run.
 }
 \examples{
 \donttest{
-## Requires an scLASER object with PCs and metadata:
-## obj <- readRDS("path/to/your_sclaser_object.rds")
-## obj <- run_harmony(obj, batch_col = "sample_id", theta = 2, plot_convergence = FALSE)
-## dim(obj@harmony)
+meta <- generate_dummy_data(
+  n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+  n_individuals = 6, time_points = 2, seed = 1
+)
+set.seed(1)
+pcs <- generate_pseudo_pcs_time(meta, n_pcs = 5, cluster_pcs = 1:5,
+                                cluster_ratio = 0.8)
+obj <- scLASER(metadata = meta, pcs = pcs)
+obj <- run_harmony(obj, batch_col = "sample_id", plot_convergence = FALSE)
+dim(obj@harmony)
 }
-
+}
+\references{
+Korsunsky I, et al. (2019). Fast, sensitive and accurate
+integration of single-cell data with Harmony. \emph{Nature Methods} 16,
+1289-1296. \doi{10.1038/s41592-019-0619-0}
 }
 \seealso{
-\code{\link[harmony:HarmonyMatrix]{harmony::HarmonyMatrix}}
+\code{\link[harmony:RunHarmony]{harmony::RunHarmony()}}, \code{\link[=association_nam_scLASER]{association_nam_scLASER()}}, which uses
+the corrected embedding.
 }

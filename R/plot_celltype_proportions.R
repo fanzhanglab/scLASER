@@ -1,17 +1,41 @@
-#' Plot cell type proportions across visits
+#' Plot cell-type proportions across visits
 #'
-#' @param object scLASER object
-#' @param highlight_cell_types Optional character vector of cell type names
-#'   to mark with an asterisk (e.g., interacting / changing types). Set to NULL
-#'   to disable highlighting.
-#' @param disease_var Column name in metadata encoding disease status
-#' @param disease_labels Named character vector mapping disease values to labels
-#'   (e.g., c("0" = "Non-responder", "1" = "Responder"))
-#' @param disease_colors Named character vector mapping *labels* (not codes)
-#'   to colors. Names must match the values produced by `disease_labels`.
+#' @description
+#' Draws one panel per cell type showing, for every subject, the percentage
+#' of that subject's cells belonging to the cell type at each visit. Lines
+#' connect a subject's visits and are coloured by outcome group, so
+#' time-by-outcome changes in abundance are easy to see.
 #'
-#' @return A ggplot object (invisibly)
+#' @param object A [scLASER][scLASER-class] object whose `metadata` contains
+#'   the columns `subject_id`, `visit`, `cell_type` and `disease_var`.
+#' @param highlight_cell_types Optional character vector of cell types to mark
+#'   with an asterisk in the panel titles, for example the cell types simulated
+#'   to change. `NULL` marks none.
+#' @param disease_var Character. Column of `object@metadata` holding the
+#'   outcome group.
+#' @param disease_labels Named character vector mapping outcome values to
+#'   display labels, for example `c("0" = "Non-responder", "1" = "Responder")`.
+#' @param disease_colors Named character vector mapping the display labels
+#'   (the values of `disease_labels`) to colours.
+#'
+#' @return Invisibly, the `ggplot` object. The plot is also printed.
+#'
+#' @seealso [generate_dummy_data()].
 #' @export
+#'
+#' @examples
+#' sim <- generate_dummy_data(
+#'   n_cells = 30, n_major_cell_types = 4, n_minor_cell_types = 2,
+#'   n_individuals = 8, time_points = 3, fc_interact = 0.5,
+#'   interaction_type = "differential", seed = 1
+#' )
+#' obj <- scLASER(metadata = sim)
+#' plot_celltype_proportions(
+#'   obj,
+#'   highlight_cell_types = c("A", "F"),
+#'   disease_labels = c("0" = "Non-responder", "1" = "Responder"),
+#'   disease_colors = c("Non-responder" = "#4DAF4A", "Responder" = "#984EA3")
+#' )
 plot_celltype_proportions <- function(
     object,
     highlight_cell_types = NULL,

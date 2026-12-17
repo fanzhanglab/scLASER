@@ -3,29 +3,54 @@
 \docType{class}
 \name{scLASER-class}
 \alias{scLASER-class}
-\title{scLASER S4 class}
+\title{The scLASER S4 class}
 \description{
-scLASER S4 class
+A container that holds a longitudinal single-cell data set together with
+every intermediate result of the scLASER pipeline. Each analysis step reads
+from and writes to a dedicated slot, so steps can be re-run or inspected
+independently. All cell-level slots are row-aligned with \code{metadata}
+(one row per cell, in the same order).
+
+Create objects with the \code{\link[=scLASER]{scLASER()}} constructor.
 }
 \section{Slots}{
 
 \describe{
-\item{\code{metadata}}{data.frame}
+\item{\code{metadata}}{\code{data.frame} with one row per cell (sample, subject, visit,
+outcome, covariates, cell type, ...).}
 
-\item{\code{pcs}}{matrix or NULL}
+\item{\code{pcs}}{Numeric \code{matrix} (cells x components) of principal components,
+or \code{NULL}. Input to \code{\link[=compute_umap]{compute_umap()}} and \code{\link[=run_harmony]{run_harmony()}}.}
 
-\item{\code{masc}}{data.frame or NULL}
+\item{\code{masc}}{\code{data.frame} of MASC / mixed-model cluster association results,
+or \code{NULL}. Reserved for user-supplied results.}
 
-\item{\code{umap}}{data.frame or NULL}
+\item{\code{umap}}{\code{data.frame} with columns \code{UMAP1} and \code{UMAP2}, or \code{NULL}.
+Filled by \code{\link[=compute_umap]{compute_umap()}}.}
 
-\item{\code{harmony}}{matrix or NULL}
+\item{\code{harmony}}{Numeric \code{matrix} (cells x components) of batch-corrected
+embeddings, or \code{NULL}. Filled by \code{\link[=run_harmony]{run_harmony()}}.}
 
-\item{\code{nam_pcs}}{matrix or NULL}
+\item{\code{nam_pcs}}{Numeric \code{matrix} (cells x NAM PCs) of association scores,
+or \code{NULL}. Filled by \code{\link[=association_nam_scLASER]{association_nam_scLASER()}}.}
 
-\item{\code{NAM_matrix}}{matrix or NULL}
+\item{\code{NAM_matrix}}{Numeric \code{matrix} (cells x samples) holding the
+neighborhood abundance matrix, or \code{NULL}. Filled by
+\code{\link[=association_nam_scLASER]{association_nam_scLASER()}}.}
 
-\item{\code{plsda_LV}}{matrix or NULL (latent variables from PLS-DA)}
+\item{\code{plsda_LV}}{Numeric \code{matrix} (cells x components) of PLS-DA latent
+variables, or \code{NULL}. Filled by \code{\link[=mixOmics_plsda]{mixOmics_plsda()}}.}
 
-\item{\code{pipeline_output}}{data.frame or NULL}
+\item{\code{pipeline_output}}{\code{data.frame} of mixed-model results, or \code{NULL}.
+Filled by \code{\link[=scLASER_modeling]{scLASER_modeling()}}.}
 }}
 
+\examples{
+obj <- scLASER(metadata = data.frame(cell_type = c("A", "B")))
+slotNames(obj)
+obj@metadata
+}
+\seealso{
+\code{\link[=scLASER]{scLASER()}} to create an object, \link{scLASER-package} for the
+overall workflow.
+}

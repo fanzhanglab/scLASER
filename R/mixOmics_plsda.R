@@ -1,51 +1,78 @@
-#' PLS-DA step for scLASER objects using mixOmics
+#' PLS-DA on the neighborhood abundance matrix
 #'
-#' Wrapper around [mixOmics::plsda()] that pulls the feature matrix from a
-#' `scLASER` object, constructs class labels from metadata, optionally performs
-#' multilevel decomposition, fits PLS-DA, and saves the latent variables
-#' (component scores) into `object@plsda_LV`.
+#' @description
+#' Fits a partial least squares discriminant analysis ([mixOmics::plsda()])
+#' that separates the classes in a metadata column (by default cell types)
+#' using the neighborhood abundance matrix in `object@NAM_matrix`, and stores
+#' the latent variables (component scores) in `object@plsda_LV`.
 #'
-#' Optionally, a subject-wise longitudinal cross-validation (CV) is performed,
-#' where folds are created at the subject level (all visits for a subject are
-#' kept in the same fold) and the Balanced Error Rate (BER) is computed for
-#' 1..`cv_max_ncomp` components. CV results are attached as
-#' `attr(object, "plsda_cv")`.
+#' @details
+#' If `multilevel_var` is given, the within-unit variation is extracted with
+#' [mixOmics::withinVariation()] before fitting, which removes differences
+#' between repeated-measures units (for example samples).
 #'
-#' @param object         A `scLASER` object.
-#' @param response_var   Character. Column in `object@metadata` used as class
-#'   label (default `"cell_type"`).
-#' @param multilevel_var Optional character. Column in `object@metadata`
-#'   identifying repeated-measures units (e.g. `"sample_id"`). If not `NULL`,
-#'   multilevel PLS-DA is performed via [mixOmics::withinVariation()] prior
-#'   to fitting.
-#' @param ncomp          Integer. Number of latent components to compute for
-#'   the main PLS-DA fit and for CV (upper bound).
-#' @param cv_longitudinal Logical. If `TRUE`, perform subject-wise longitudinal
-#'   CV as described above. Default is `FALSE`.
-#' @param cv_subject_var Character. Column in `object@metadata` that defines
-#'   the subject ID for CV folds (default `"subject_id"`).
-#' @param cv_K           Integer. Number of folds for longitudinal CV
-#'   (default `5`).
-#' @param cv_max_ncomp   Integer. Maximum number of components to evaluate in
-#'   longitudinal CV. Default is `ncomp`. Values greater than `ncomp` are
-#'   truncated to `ncomp`.
-#' @param cv_seed        Optional integer seed for reproducible fold creation.
-#'   If `NULL`, the current RNG state is used.
-#' @param ...            Additional arguments passed to [mixOmics::plsda()].
+#' If `cv_longitudinal = TRUE`, the number of components is chosen by
+#' subject-wise cross-validation: subjects (with all their visits) are split
+#' into `cv_K` folds, stratified by class; for 1 to `cv_max_ncomp` components
+#' the balanced error rate (BER) of maximum-distance predictions on the
+#' held-out folds is computed; the final model is fitted on all cells with the
+#' number of components that minimises the BER. Otherwise `ncomp` components
+#' are used.
 #'
-#' @return A `scLASER` object with:
-#'   \itemize{
-#'     \item `@plsda_LV` populated with the PLS-DA latent variables
-#'       (scores; `n_cells x ncomp`).
-#'     \item If `cv_longitudinal = TRUE`, an attribute `plsda_cv` attached:
-#'       `attr(object, "plsda_cv")`, a list with elements
-#'       `ber` (numeric BER per component),
-#'       `opt_ncomp` (optimal number of components),
-#'       and `ncomp_seq` (sequence of components evaluated).
-#'   }
+#' @param object A [scLASER][scLASER-class] object with `NAM_matrix` (from
+#'   [association_nam_scLASER()]) row-aligned with `metadata`.
+#' @param response_var Character. Column of `object@metadata` with the class
+#'   labels.
+#' @param multilevel_var Optional character. Column of `object@metadata`
+#'   identifying repeated-measures units, such as `"sample_id"`. `NULL` skips
+#'   the multilevel step.
+#' @param ncomp Integer. Number of components, and the upper limit for
+#'   cross-validation.
+#' @param cv_longitudinal Logical. Choose the number of components by
+#'   subject-wise cross-validation (see Details).
+#' @param cv_subject_var Character. Column of `object@metadata` identifying
+#'   subjects for the cross-validation folds.
+#' @param cv_K Integer. Number of cross-validation folds.
+#' @param cv_max_ncomp Integer. Largest number of components evaluated in
+#'   cross-validation; values above `ncomp` are reduced to `ncomp`.
+#' @param cv_seed Optional integer seed for the fold assignment. `NULL` uses
+#'   the current random number stream.
+#' @param ... Further arguments passed to [mixOmics::plsda()] for the final
+#'   fit.
 #'
+#' @return The input object with `object@plsda_LV` set to the PLS-DA
+#'   component scores, a numeric matrix with one row per cell and one column
+#'   per component.
+#'
+#' @references Rohart F, Gautier B, Singh A, Le Cao K-A (2017). mixOmics: an
+#'   R package for 'omics feature selection and multiple data integration.
+#'   *PLoS Computational Biology* 13(11), e1005752.
+#'   \doi{10.1371/journal.pcbi.1005752}
+#'
+#' @seealso [association_nam_scLASER()], [getROC_patientBootstrap()].
 #' @export
 #' @importFrom mixOmics plsda withinVariation
+#'
+#' @examples
+#' \donttest{
+#' meta <- generate_dummy_data(
+#'   n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+#'   n_individuals = 10, time_points = 2, seed = 1
+#' )
+#' set.seed(1)
+#' pcs <- generate_pseudo_pcs_time(meta, n_pcs = 10, cluster_pcs = 1:10,
+#'                                 cluster_ratio = 0.8)
+#' obj <- scLASER(metadata = meta, pcs = pcs)
+#' obj <- run_harmony(obj, batch_col = "sample_id", plot_convergence = FALSE)
+#' obj@metadata$disease <- as.numeric(obj@metadata$disease)
+#' obj <- association_nam_scLASER(
+#'   obj, test_var = "disease", samplem_key = "sample_id",
+#'   graph_use = "RNA_nn", n_pcs = 5, Nnull = 50, verbose = FALSE
+#' )
+#'
+#' obj <- mixOmics_plsda(obj, response_var = "cell_type", ncomp = 2)
+#' head(obj@plsda_LV)
+#' }
 mixOmics_plsda <- function(object,
                            response_var    = "cell_type",
                            multilevel_var  = NULL,
@@ -93,15 +120,7 @@ mixOmics_plsda <- function(object,
     X <- withinVariation(X, design = design)
   }
 
-  ## 4. Fit main PLS-DA model ----
-  # Use mixOmics::plsda; ncomp is the max number of components we keep
-  # fit <- plsda(X, Y, ncomp = ncomp, ...)
-
-  # Latent variables (scores): n_cells x ncomp
-  #LV <- fit$variates$X
-  #object@plsda_LV <- as.matrix(LV)
-
-  ## 5. Optional subject-wise longitudinal CV ----
+  ## 4. Optional subject-wise longitudinal CV ----
   if (isTRUE(cv_longitudinal)) {
     if (!cv_subject_var %in% colnames(meta)) {
       stop("cv_subject_var '", cv_subject_var,
@@ -134,7 +153,7 @@ mixOmics_plsda <- function(object,
       which(meta[[cv_subject_var]] %in% subj_grp)
     })
 
-    # Balanced Error Rate CV, similar to your manual code
+    # Balanced error rate per number of components
     max_ncomp <- min(cv_max_ncomp, ncomp)
     n         <- nrow(X)
     classes   <- levels(Y)
@@ -154,7 +173,7 @@ mixOmics_plsda <- function(object,
           ncomp = nc
         )
 
-        pred <- predict(
+        pred <- stats::predict(
           fit_fold,
           X[test_idx, , drop = FALSE],
           dist = "max.dist"
@@ -188,9 +207,9 @@ mixOmics_plsda <- function(object,
     # Latent variables (scores): n_cells x ncomp
     LV <- fit$variates$X
     object@plsda_LV <- as.matrix(LV)
-    return( object)
-  } else{
-     fit <- plsda(X, Y, ncomp = ncomp, ...)
+    return(object)
+  } else {
+    fit <- plsda(X, Y, ncomp = ncomp, ...)
 
     # Latent variables (scores): n_cells x ncomp
     LV <- fit$variates$X

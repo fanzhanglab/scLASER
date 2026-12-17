@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot_celltype_proportions.R
 \name{plot_celltype_proportions}
 \alias{plot_celltype_proportions}
-\title{Plot cell type proportions across visits}
+\title{Plot cell-type proportions across visits}
 \usage{
 plot_celltype_proportions(
   object,
@@ -13,23 +13,45 @@ plot_celltype_proportions(
 )
 }
 \arguments{
-\item{object}{scLASER object}
+\item{object}{A \link[=scLASER-class]{scLASER} object whose \code{metadata} contains
+the columns \code{subject_id}, \code{visit}, \code{cell_type} and \code{disease_var}.}
 
-\item{highlight_cell_types}{Optional character vector of cell type names
-to mark with an asterisk (e.g., interacting / changing types). Set to NULL
-to disable highlighting.}
+\item{highlight_cell_types}{Optional character vector of cell types to mark
+with an asterisk in the panel titles, for example the cell types simulated
+to change. \code{NULL} marks none.}
 
-\item{disease_var}{Column name in metadata encoding disease status}
+\item{disease_var}{Character. Column of \code{object@metadata} holding the
+outcome group.}
 
-\item{disease_labels}{Named character vector mapping disease values to labels
-(e.g., c("0" = "Non-responder", "1" = "Responder"))}
+\item{disease_labels}{Named character vector mapping outcome values to
+display labels, for example \code{c("0" = "Non-responder", "1" = "Responder")}.}
 
-\item{disease_colors}{Named character vector mapping *labels* (not codes)
-to colors. Names must match the values produced by `disease_labels`.}
+\item{disease_colors}{Named character vector mapping the display labels
+(the values of \code{disease_labels}) to colours.}
 }
 \value{
-A ggplot object (invisibly)
+Invisibly, the \code{ggplot} object. The plot is also printed.
 }
 \description{
-Plot cell type proportions across visits
+Draws one panel per cell type showing, for every subject, the percentage
+of that subject's cells belonging to the cell type at each visit. Lines
+connect a subject's visits and are coloured by outcome group, so
+time-by-outcome changes in abundance are easy to see.
+}
+\examples{
+sim <- generate_dummy_data(
+  n_cells = 30, n_major_cell_types = 4, n_minor_cell_types = 2,
+  n_individuals = 8, time_points = 3, fc_interact = 0.5,
+  interaction_type = "differential", seed = 1
+)
+obj <- scLASER(metadata = sim)
+plot_celltype_proportions(
+  obj,
+  highlight_cell_types = c("A", "F"),
+  disease_labels = c("0" = "Non-responder", "1" = "Responder"),
+  disease_colors = c("Non-responder" = "#4DAF4A", "Responder" = "#984EA3")
+)
+}
+\seealso{
+\code{\link[=generate_dummy_data]{generate_dummy_data()}}.
 }

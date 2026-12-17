@@ -3,3 +3,12 @@
 ^LICENSE\.md$
 ^\.github$
 ^docs$
+^_pkgdown\.yml$
+^pkgdown$
+^\.readthedocs\.yaml$
+^CITATION\.cff$
+^vignettes/articles$
+^vignettes/.*\.Rmd\.orig$
+^vignettes/precompute\.R$
+^README\.Rmd$
+^Rplots\.pdf$

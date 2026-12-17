@@ -1,56 +1,94 @@
-#' Fit longitudinal mixed models across all NAM PCs
+#' Test association scores for time-by-outcome interactions
 #'
-#' Fits mixed-effects models for each NAM PC stored in \code{object@nam_pcs}
-#' using metadata from \code{object@metadata}. The function adapts to the number
-#' of unique time points in \code{time_var}:
+#' @description
+#' Fits a linear mixed-effects model ([nlme::lme()]) for every NAM PC in
+#' `object@nam_pcs`, with the association score as the response, and tests
+#' whether its trajectory over time differs between outcome groups. Results
+#' are stored in `object@pipeline_output`.
 #'
-#' \itemize{
-#'   \item For \strong{2 time points}, fits two \code{nlme::lme()} models per PC:
-#'   a full model with \code{disease_var * time_var} and a matched null without
-#'   the interaction, then computes an LRT p-value.
-#'   \item For \strong{3+ time points}, fits and compares three candidate models
-#'   (continuous time, categorical time, quadratic time) by AIC, selects the best,
-#'   and computes an LRT versus the matched null (no interaction for the chosen
-#'   time specification).
-#' }
+#' @details
+#' All models include `disease_var`, `time_var`, any `covariates` as fixed
+#' effects and random intercepts for samples nested within subjects
+#' (`~ 1 | subject_var/sample_var`), and are fitted by maximum likelihood.
 #'
-#' Results are saved to \code{object@pipeline_output} as a tidy data.frame.
+#' **Two time points.** A full model with `disease_var * time_var` is compared
+#' with the null model `disease_var + time_var` by a likelihood ratio test.
+#' `disease_var` is used as stored (numeric or factor).
 #'
-#' @param object A \code{\linkS4class{scLASER}} object with \code{@metadata} and
-#'   \code{@nam_pcs}. Each NAM PC is modeled as an outcome.
-#' @param disease_var Character scalar. Column name in \code{object@metadata}
-#'   indicating group/disease status (coerced to factor internally).
-#' @param time_var Character scalar. Column name in \code{object@metadata}
-#'   indicating time/visit.
-#' @param covariates Optional character vector of additional covariate column
-#'   names in \code{object@metadata} to include as fixed effects (e.g.
-#'   \code{c("age", "sex")}). Use \code{NULL} or \code{character(0)} to omit.
-#' @param subject_var Character scalar. Column name identifying subjects for the
-#'   level-1 random intercept.
-#' @param sample_var Character scalar. Column name identifying samples nested
-#'   within subjects for the level-2 random intercept.
+#' **Three or more time points.** `disease_var` is converted to a factor and
+#' three full models are fitted:
 #'
-#' @return The input \code{scLASER} object with \code{object@pipeline_output}
-#'   populated. The table includes, per PC: the selected model (3+ time points),
-#'   fixed-effect coefficient rows, test statistics, and an LRT p-value for the
-#'   interaction.
+#' * time as continuous: `disease * time`;
+#' * time as categorical: `disease * factor(time)`;
+#' * quadratic time: `disease * time + disease * time^2`.
+#'
+#' The model with the lowest AIC is kept and compared by a likelihood ratio
+#' test with the matching model without the interaction terms.
+#'
+#' @param object A [scLASER][scLASER-class] object with `metadata` and
+#'   `nam_pcs` (from [association_nam_scLASER()]) row-aligned, one row per
+#'   cell. Column names of `nam_pcs` must not clash with metadata columns.
+#' @param disease_var Character. Column of `object@metadata` with the outcome
+#'   group.
+#' @param time_var Character. Column of `object@metadata` with time or visit,
+#'   numeric.
+#' @param covariates Optional character vector of further fixed-effect
+#'   columns, such as `c("age", "sex")`. `NULL` or `character(0)` for none.
+#' @param subject_var Character. Column identifying subjects (outer random
+#'   intercept).
+#' @param sample_var Character. Column identifying samples within subjects
+#'   (inner random intercept).
+#'
+#' @return The input object with `object@pipeline_output` set to a
+#'   `data.frame` with one row per fixed-effect coefficient per NAM PC and
+#'   columns:
+#'   \describe{
+#'     \item{`NAMscore`}{NAM PC name.}
+#'     \item{`best_model`}{Selected time model (three or more time points
+#'       only).}
+#'     \item{`coefficient`}{Fixed-effect term. Interaction terms contain
+#'       `":"`.}
+#'     \item{`Value`, `Std.Error`, `DF`, `t.value`, `p.value`}{Fixed-effect
+#'       estimates and Wald tests from [nlme::summary.lme()].}
+#'     \item{`lrt_pval`}{Likelihood ratio test p-value for the interaction,
+#'       repeated on every row of the PC.}
+#'     \item{`AIC`}{AIC of the selected model (three or more time points
+#'       only).}
+#'   }
+#'
+#' @seealso [association_nam_scLASER()] to compute the association scores.
+#' @export
 #'
 #' @examples
 #' \donttest{
-#' ## Requires an scLASER object with metadata and NAM PCs:
-#' ## obj <- readRDS("path/to/your_sclaser_object.rds")
-#' ## obj <- scLASER_modeling(
-#' ##   obj,
-#' ##   disease_var = "disease",
-#' ##   time_var    = "visit",
-#' ##   covariates  = c("age", "sex"),
-#' ##   subject_var = "subject_id",
-#' ##   sample_var  = "sample_id"
-#' ## )
-#' ## head(obj@pipeline_output)
-#' }
+#' meta <- generate_dummy_data(
+#'   n_cells = 20, n_major_cell_types = 3, n_minor_cell_types = 1,
+#'   n_individuals = 16, time_points = 3, seed = 2
+#' )
+#' set.seed(2)
+#' pcs <- generate_pseudo_pcs_time(meta, n_pcs = 10, cluster_pcs = 1:10,
+#'                                 cluster_ratio = 0.8)
+#' obj <- scLASER(metadata = meta, pcs = pcs)
+#' obj <- run_harmony(obj, batch_col = "sample_id", plot_convergence = FALSE)
+#' obj@metadata$disease <- as.numeric(obj@metadata$disease)
+#' obj <- association_nam_scLASER(
+#'   obj, test_var = "disease", samplem_key = "sample_id",
+#'   graph_use = "RNA_nn", batches = "batch", n_pcs = 5, Nnull = 50,
+#'   verbose = FALSE
+#' )
 #'
-#' @export
+#' obj <- scLASER_modeling(
+#'   obj,
+#'   disease_var = "disease",
+#'   time_var    = "visit",
+#'   covariates  = c("age", "sex"),
+#'   subject_var = "subject_id",
+#'   sample_var  = "sample_id"
+#' )
+#' # Interaction terms with their likelihood ratio test p-values
+#' res <- obj@pipeline_output
+#' res[grepl(":", res$coefficient), c("NAMscore", "best_model", "lrt_pval")]
+#' }
 scLASER_modeling <- function(
   object,
   disease_var = "disease",
@@ -121,8 +159,6 @@ scLASER_modeling <- function(
     stopifnot(is.data.frame(forAnalysis))
     tmp <- forAnalysis
     tmp[[disease_var]] <- factor(tmp[[disease_var]])
-    # tmp[[time_var]] stays as-is; keep this line only if you intended to coerce type
-    tmp[[time_var]] <- tmp[[time_var]]
 
     time_fac_var <- paste0(time_var, "_fac__tmp")
     tmp[[time_fac_var]] <- factor(tmp[[time_var]])

@@ -1,47 +1,73 @@
 Package: scLASER
 Title: Single-Cell Longitudinal Analysis, Simulation, and Visualization
-Version: 0.0.0.9000
-Authors@R: 
-    c(
-      person(given = "Lauren", family = "Vanderlinden", role = "aut",
-             email = "lauren.vanderlinden@cuanschutz.edu"),
-      person(given = "Juan", family = "Vargas", role = c("aut", "cre"),
-             email = "juan.vargas@cuanschutz.edu"),
-      person(given = "Fan",  family = "Zhang", role = "aut",
-             email = "fanzhanglab@gmail.com")
-    )
-Description: Tools for modeling, simulating, and visualizing single-cell longitudinal datasets,
-    including mixed-effects modeling with time as continuous/categorical/quadratic and automated model selection.
+Version: 1.0.0
+Authors@R: c(
+    person("Lauren", "Vanderlinden", , "lauren.vanderlinden@cuanschutz.edu", role = "aut"),
+    person("Juan", "Vargas", , "juan.vargas@cuanschutz.edu", role = c("aut", "cre")),
+    person("Fan", "Zhang", , "fanzhanglab@gmail.com", role = "aut")
+  )
+Description: Detects time-dependent cellular neighborhood dynamics in
+    longitudinal single-cell studies and simulates longitudinal single-cell
+    data sets for power estimation. Cells are summarised into a
+    neighborhood abundance matrix whose principal components ("association
+    scores") are tested for time-by-outcome interactions with linear
+    mixed-effects models, choosing between continuous, categorical, and
+    quadratic time by the Akaike information criterion. Helper functions
+    cover Harmony batch correction, UMAP visualisation, partial least squares
+    discriminant analysis, and patient-level cross-validation and bootstrap
+    assessment of how well association scores identify cell types.
 License: MIT + file LICENSE
-Encoding: UTF-8
+URL: https://sclaser.readthedocs.io/,
+    https://github.com/fanzhanglab/scLASER
+BugReports: https://github.com/fanzhanglab/scLASER/issues
 Depends:
     R (>= 4.1.0)
 Imports:
-    methods,
-    stats,
-    utils,
-    Matrix,
-    nlme,
     dplyr,
     ggplot2,
-    Seurat,
-    harmony,
-    moments,
-    purrr,
-    magrittr,
-    uwot,
-    mixOmics,
-    RSpectra,
     glue,
-    tibble,
+    harmony (>= 1.0.0),
+    magrittr,
+    Matrix,
+    methods,
+    mixOmics,
+    moments,
+    nlme,
+    pROC,
+    purrr,
     rlang,
-    pROC
+    RSpectra,
+    Seurat,
+    stats,
+    tibble,
+    utils,
+    uwot
 Suggests:
-    rmarkdown,
     knitr,
-    MASS,
+    rmarkdown,
     testthat (>= 3.0.0)
-BuildVignettes: false
-URL: https://github.com/fanzhanglab/scLASER
-BugReports: https://github.com/fanzhanglab/scLASER/issues
-RoxygenNote: 7.3.3
+VignetteBuilder:
+    knitr
+biocViews:
+Config/testthat/edition: 3
+Encoding: UTF-8
+Language: en-US
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1
+Collate: 
+    'association_nam.R'
+    'compute_umap.R'
+    'conditional_permutation.R'
+    'generate_dummy_data.R'
+    'generate_pseudo_pcs_time.R'
+    'getEstimatedNAM_CV.R'
+    'getROC_patientBootstrap.R'
+    'longAnalyses_plusModelSelection.R'
+    'mixOmics_plsda.R'
+    'plot_celltype_proportions.R'
+    'run_harmony.R'
+    'scLASER-package.R'
+    'scLASER.R'
+    'scLASER-show.R'
+    'scLASER_modeling.R'
+    'zzz.R'
